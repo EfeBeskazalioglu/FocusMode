@@ -6,7 +6,7 @@ Windows için küçük bir odaklanma aracı: pomodoro, mola hatırlatmaları, di
 
 | Kısayol | |
 |---|---|
-| `Win + F9` | Çalışmaya başla (açıksa durumu gösterir, moladaysan geri döner) |
+| `Win + F9` | Çalışmaya başla: ne çalıştığını seç (son ders seçili gelir, Enter yeter). Açıksa durumu gösterir, moladaysan geri döner |
 | `Win + F12` | Mola başlat / bitir |
 | `Win + F10` | Çalışmayı bitir, oturum özetini göster |
 | `Win + F8` | Hızlı not: aklına takılanı yaz, Enter'la kaydet, işine dön |
@@ -16,7 +16,13 @@ Windows için küçük bir odaklanma aracı: pomodoro, mola hatırlatmaları, di
 - **Hareketsizlik:** 30 dakika klavyeye/fareye dokunmazsan dönüşte "bu süre çalışma sayılsın mı?" diye sorar.
 - **Virtual desktop:** Çalışmaya başlayınca Claude'un açık olduğu masaüstüne geçer.
 - **Hızlı not:** Çalışırken aklına başka bir şey gelirse (bir site, bir soru) sekme açmak yerine küçük kutuya yaz. Notlar molada bildirimde önüne gelir, hepsi istatistik penceresinin **Notlar** sekmesinde durur. Dosya: günlüğün yanında `calisma_notlari.txt`.
-- **Günlük ve istatistik:** Her oturum bir CSV'ye yazılır. Tray ikonuna tıklayınca son 14 günün grafiği ve gün gün liste açılır.
+- **Ders etiketi:** Ayarlara ders listeni yazarsan `Win + F9` küçük bir seçim kutusu açar: `1`-`9` ders seçer, `0` etiketsiz, `Esc` vazgeçer. Çalışırken tray menüsündeki **Dersi değiştir** ile geçebilirsin; o ana kadarki süre eski dersin kaydı olarak yazılır.
+- **Günlük ve istatistik:** Her oturum bir CSV'ye yazılır. Tray ikonuna tıklayınca istatistik penceresi açılır:
+  - **Özet:** bugün, bu hafta, son 14 günün grafiği ve gün gün liste.
+  - **Dersler:** bu hafta / son 30 gün / tümü için ders başına süre ve en son ne zaman çalışıldığı.
+  - **Takvim:** son 12 ayın ısı haritası (GitHub tarzı), ders filtresi ve yıl özeti.
+  - **Notlar:** hızlı notların hepsi.
+- **Güncelleme:** Günde bir GitHub'da yeni sürüm var mı diye bakar. Varsa tray menüsünde **Güncelle (vX)** çıkar; tıklayınca indirir, kendini değiştirir ve yeniden başlar. Kendiliğinden kurmaz, çalışma sürerken de güncellemez.
 
 Tray ikonu durumu gösterir: gri halka = kapalı, yeşil = çalışıyor, turuncu = mola.
 
@@ -34,7 +40,9 @@ gh release download --repo EfeBeskazalioglu/calisma-modu --pattern CalismaModu.e
 
 ## Ayarlar
 
-Her şey `calisma_modu.ini` dosyasında: kısayollar, pomodoro süreleri, engellenen uygulama ve siteler, günlük dosyasının yeri. Tray menüsündeki **Ayarları aç** ile düzenleyip **Ayarları yeniden yükle** demen yeterli.
+İstatistik penceresindeki **Ayarlar** düğmesi (ya da tray menüsündeki **Ayarlar…**) ayar sayfasını açar: kısayollar, pomodoro süreleri, ders listesi, masaüstü modu, çalışma başlarken açılacak uygulamalar, engellenen uygulama ve siteler, günlük dosyasının yeri, Windows açılınca başlatma ve güncelleme denetimi. **Kaydet** deyince değişiklikler hemen geçerli olur; kullanılamayan bir kısayol varsa orada gösterilir.
+
+Ayarların hepsi exe'nin yanındaki `calisma_modu.ini` dosyasında durur (sayfadaki **INI dosyasını aç** bağlantısı). Elle düzenlersen tray menüsünden **Ayarları yeniden yükle** de. Sayfadan kaydedince dosya açıklamalarıyla birlikte yeniden yazılır, önceki hali `calisma_modu.ini.bak` olarak kalır.
 
 Birden fazla bilgisayarda aynı günlüğü kullanmak için `[Gunluk]` bölümündeki `dosya` ayarını senkronize bir klasöre (Google Drive, OneDrive...) yönlendir.
 
@@ -48,15 +56,21 @@ build.bat
 
 Çıktı: `build\CalismaModu.exe`. [Dear ImGui](https://github.com/ocornut/imgui) CMake tarafından otomatik indirilir. Her `v*` etiketi GitHub Actions'ta derlenip Releases'a eklenir.
 
+Denerken gerçek ayar ve günlüğe dokunmamak için ayrı bir ayar dosyası ver: `CalismaModu.exe --config C:\yol\test.ini`. Farklı ayar dosyasıyla açılan kopya, kurulu olanla aynı anda çalışabilir (kısayolları farklı seç). Güncellemeyi denemek için eski sürüm gibi görünen bir derleme: `cmake ... -DTEST_SURUMU=0.0.1`.
+
 ## Kod düzeni
 
 | Dosya | |
 |---|---|
 | `src/uygulama.*` | Tray, kısayollar, oturum/mola durumu, soft-block |
-| `src/istatistik.*` | Dear ImGui + DirectX 11 istatistik penceresi |
+| `src/istatistik.*` | Dear ImGui + DirectX 11 istatistik penceresi (Özet, Dersler, Takvim, Notlar) |
+| `src/ayarsayfasi.cpp` | İstatistik penceresindeki Ayarlar sayfası |
+| `src/arayuz.h` | Pencere ve ayar sayfasının paylaştığı tema ve metin yardımcıları |
+| `src/derssecici.*` | Çalışmaya başlarken açılan ders seçim kutusu |
+| `src/guncelleme.*` | GitHub'da yeni sürüm denetimi ve indirme (WinHTTP) |
 | `src/masaustu.*` | Virtual desktop, masaüstü ikonları, pencere ve süreç yardımcıları |
 | `src/gunluk.*` | CSV günlüğü ve toplamlar |
-| `src/ayarlar.*` | INI ayar dosyası ve varsayılanlar |
+| `src/ayarlar.*` | INI ayar dosyası: okuma, açıklamalarıyla yazma, varsayılanlar |
 | `src/bildirim.*` | Sağ altta beliren bildirim penceresi |
 | `src/hizlinot.*` | Hızlı not kutusu (Win32 popup) |
 | `src/notlar.*` | Not dosyası: ekle, listele, sil |
