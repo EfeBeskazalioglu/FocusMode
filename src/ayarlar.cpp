@@ -16,6 +16,8 @@ const char* VARSAYILAN_INI = R"INI(; Çalışma Modu ayarları
 baslat = Win+F9
 bitir = Win+F10
 mola = Win+F12
+; Hızlı not kutusu: aklına takılanı yaz, molada önüne gelsin
+not = Win+F8
 
 [Masaustu]
 ; claude : Claude hangi masaüstünde açıksa oraya geç (Claude kapalıysa bulunduğun yerde kal)
@@ -225,6 +227,7 @@ bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::w
     metin(L"kisayollar.baslat", a.baslatTusu);
     metin(L"kisayollar.bitir", a.bitirTusu);
     metin(L"kisayollar.mola", a.molaTusu);
+    metin(L"kisayollar.not", a.notTusu);
 
     metin(L"masaustu.mod", a.masaustuModu);
     sayi(L"masaustu.calisma_masaustu", a.calismaMasaustu);

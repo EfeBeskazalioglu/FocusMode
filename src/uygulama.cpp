@@ -20,7 +20,7 @@ const wchar_t* RUN_DEGERI = L"CalismaModu";
 
 constexpr UINT_PTR ZMN_TIK = 1;        // 15 sn: mola onerileri, hareketsizlik, tray
 constexpr UINT_PTR ZMN_KONTROL = 2;    // 1.5 sn: hook'larin kacirdigi bir sey olursa diye yedek kontrol
-constexpr int KISAYOL_BASLAT = 1, KISAYOL_BITIR = 2, KISAYOL_MOLA = 3;
+constexpr int KISAYOL_BASLAT = 1, KISAYOL_BITIR = 2, KISAYOL_MOLA = 3, KISAYOL_NOT = 4;
 
 enum Komut : UINT {
     K_ISTATISTIK = 100,
@@ -32,6 +32,7 @@ enum Komut : UINT {
     K_GUNLUK_AC,
     K_OTOMATIK,
     K_CIKIS,
+    K_NOT,
 };
 
 // "Win+F9" -> (MOD_WIN, VK_F9)
@@ -148,7 +149,11 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu) {
     ikonMola_ = DaireIkonu(RGB(230, 140, 40), false);
 
     bildirim_.Olustur(inst);
+    notKutusu_.Olustur(inst);
     IstatistikPenceresi::Baglanti b;
+    b.notlar = [this] { return notlar_.Hepsi(); };
+    b.notSil = [this](const Not& n) { notlar_.Sil(n); };
+    b.notTusu = [this] { return ayar_.notTusu; };
     b.veri = [this] { return gunluk_.GunlereGore(); };
     b.canli = [this] { return Canli(); };
     b.gunlukAc = [this] { masaustu::Calistir(gunluk_.Dosya()); };
@@ -196,6 +201,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
             if (w == KISAYOL_BASLAT) CalismaBaslat();
             else if (w == KISAYOL_BITIR) CalismaBitir();
             else if (w == KISAYOL_MOLA) MolaDegistir();
+            else if (w == KISAYOL_NOT) HizliNot();
             return 0;
         case WM_TIMER:
             if (w == ZMN_TIK) Zamanlayici();
@@ -221,6 +227,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
                 case K_BASLAT: CalismaBaslat(); break;
                 case K_MOLA: MolaDegistir(); break;
                 case K_BITIR: CalismaBitir(); break;
+                case K_NOT: HizliNot(); break;
                 case K_AYAR_AC: masaustu::Calistir(L"notepad.exe", L"\"" + ayarYolu_ + L"\""); break;
                 case K_AYAR_YENILE: AyarlariYukle(false); break;
                 case K_GUNLUK_AC: masaustu::Calistir(gunluk_.Dosya()); break;
@@ -292,6 +299,7 @@ void Uygulama::CalismaBaslat() {
     detay_.clear();
     uyarildi_.clear();
     izinBitis_.clear();
+    bekleyenNotlar_.clear();
 
     if (ayar_.steamKapat) masaustu::SteamKapat(ayar_);
     if (ayar_.ikonlariGizle) {
@@ -330,14 +338,18 @@ void Uygulama::MolaDegistir() {
         molaSayisi_++;
         hareketsizlikBaslangic_ = 0;
         std::wstring don = L"Dönünce " + ayar_.molaTusu + L" (ya da " + ayar_.baslatTusu + L").";
+        std::wstring mesaj;
         if (uzunMola_)
-            bildirim_.Goster(std::format(L"{}. pomodoro tamam, uzun mola zamanı.\nYaklaşık {} dk dinlen. {}",
-                                         BugunPomodoro(), ayar_.uzunMolaDk, don),
-                             6000);
+            mesaj = std::format(L"{}. pomodoro tamam, uzun mola zamanı.\nYaklaşık {} dk dinlen. {}", BugunPomodoro(),
+                                ayar_.uzunMolaDk, don);
         else if (sayildi)
-            bildirim_.Goster(std::format(L"{}. pomodoro tamam. Kısa mola, engeller kapalı.\n{}", BugunPomodoro(), don));
+            mesaj = std::format(L"{}. pomodoro tamam. Kısa mola, engeller kapalı.\n{}", BugunPomodoro(), don);
         else
-            bildirim_.Goster(L"Mola başladı, engeller kapalı.\n" + don);
+            mesaj = L"Mola başladı, engeller kapalı.\n" + don;
+        // Calisirken alinan notlar molada one gelir
+        bool notVar = !bekleyenNotlar_.empty();
+        if (notVar) mesaj += L"\n\nAldığın notlar:\n" + BekleyenNotlarMetni(5);
+        bildirim_.Goster(mesaj, notVar ? 15000 : (uzunMola_ ? 6000 : 4000));
     } else {
         int64_t sure = simdi - molaBaslangic_;
         molaMs_ += sure;
@@ -382,11 +394,40 @@ void Uygulama::CalismaBitir() {
     ozet += std::format(L"\n\nKaçma denemesi: {}", denemeSayisi_);
     for (auto& [ad, sayi] : detay_) ozet += std::format(L"\n     • {}: {}", ad, sayi);
     if (devamSayisi_) ozet += std::format(L"\nBunlardan {} tanesinde yine de devam ettin.", devamSayisi_);
+    if (!bekleyenNotlar_.empty()) ozet += L"\n\nAldığın notlar:\n" + BekleyenNotlarMetni(8);
     ozet += std::format(L"\n\nBugün toplam: {} · {} pomodoro\nBu hafta: {}", util::SureMetni(t.bugun), t.pomodoro,
                         util::SureMetni(t.hafta));
 
     if (util::Esit(ayar_.masaustuModu, L"sabit")) masaustu::MasaustuneGit(ayar_.evMasaustu);
     MesajKutusu(ozet, L"Çalışma oturumu bitti", MB_OK | MB_ICONINFORMATION, 60000);
+}
+
+void Uygulama::HizliNot() {
+    masaustu::WinTuslariBirakilsin();
+    notKutusu_.Goster([this](const std::wstring& metin) {
+        if (!notlar_.Ekle(metin)) {
+            bildirim_.Goster(L"Not kaydedilemedi:\n" + notlar_.Dosya(), 8000);
+            return;
+        }
+        bool molayaKalsin = aktif_ && !molada_;
+        if (molayaKalsin) bekleyenNotlar_.push_back(util::Kirp(metin));
+        bildirim_.Goster(molayaKalsin ? L"Not alındı, molada önüne gelecek." : L"Not alındı.", 1800);
+        istatistik_.VeriYenile();
+    });
+}
+
+// Bekleyen notlari "• not" satirlari olarak verir ve listeyi bosaltir
+std::wstring Uygulama::BekleyenNotlarMetni(size_t enFazla) {
+    std::wstring m;
+    for (size_t i = 0; i < bekleyenNotlar_.size() && i < enFazla; i++) {
+        std::wstring n = bekleyenNotlar_[i];
+        if (n.size() > 70) n = n.substr(0, 68) + L"…";
+        m += (i ? L"\n• " : L"• ") + n;
+    }
+    if (bekleyenNotlar_.size() > enFazla)
+        m += std::format(L"\n+{} not daha (İstatistikler → Notlar)", bekleyenNotlar_.size() - enFazla);
+    bekleyenNotlar_.clear();
+    return m;
 }
 
 void Uygulama::Kapanirken() {
@@ -715,6 +756,7 @@ void Uygulama::MenuGoster() {
     AppendMenuW(m, MF_STRING | (aktif_ ? 0 : MF_GRAYED), K_MOLA,
                 (molada_ ? std::wstring(L"Moladan dön") : std::wstring(L"Mola ver")).append(L"\t" + ayar_.molaTusu).c_str());
     AppendMenuW(m, MF_STRING | (aktif_ ? 0 : MF_GRAYED), K_BITIR, (L"Çalışmayı bitir\t" + ayar_.bitirTusu).c_str());
+    AppendMenuW(m, MF_STRING, K_NOT, (L"Hızlı not\t" + ayar_.notTusu).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, K_GUNLUK_AC, L"Günlük dosyasını aç");
     AppendMenuW(m, MF_STRING, K_AYAR_AC, L"Ayarları aç");
@@ -741,6 +783,8 @@ void Uygulama::AyarlariYukle(bool ilk) {
     std::wstring dosya = ayar_.gunlukDosyasi.empty() ? util::ExeKlasoru() + L"\\calisma_gunlugu.csv"
                                                      : util::OrtamGenislet(ayar_.gunlukDosyasi);
     gunluk_.DosyaAyarla(dosya);
+    // Notlar gunlugun yaninda durur (senkronize klasordeyse diger bilgisayarda da gorunur)
+    notlar_.DosyaAyarla(dosya.substr(0, dosya.find_last_of(L"\\/") + 1) + L"calisma_notlari.txt");
 
     std::wstring kisayolUyari;
     KisayollariKaydet(kisayolUyari);
@@ -760,10 +804,14 @@ void Uygulama::KisayollariKaydet(std::wstring& uyari) {
     UnregisterHotKey(hwnd_, KISAYOL_BASLAT);
     UnregisterHotKey(hwnd_, KISAYOL_BITIR);
     UnregisterHotKey(hwnd_, KISAYOL_MOLA);
+    UnregisterHotKey(hwnd_, KISAYOL_NOT);
     struct {
         int id;
         const std::wstring* tus;
-    } liste[] = {{KISAYOL_BASLAT, &ayar_.baslatTusu}, {KISAYOL_BITIR, &ayar_.bitirTusu}, {KISAYOL_MOLA, &ayar_.molaTusu}};
+    } liste[] = {{KISAYOL_BASLAT, &ayar_.baslatTusu},
+                 {KISAYOL_BITIR, &ayar_.bitirTusu},
+                 {KISAYOL_MOLA, &ayar_.molaTusu},
+                 {KISAYOL_NOT, &ayar_.notTusu}};
     std::wstring sorunlu;
     for (auto& k : liste) {
         UINT mod = 0, vk = 0;

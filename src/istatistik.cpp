@@ -182,7 +182,7 @@ void IstatistikPenceresi::Ayarla(HINSTANCE inst, HICON ikon, Baglanti b) {
 
 void IstatistikPenceresi::Ac() {
     if (hwnd_) {
-        veri_ = b_.veri();
+        VeriYenile();
         ShowWindow(hwnd_, IsIconic(hwnd_) ? SW_RESTORE : SW_SHOW);
         masaustu::OneGetir(hwnd_);
         return;
@@ -204,7 +204,7 @@ void IstatistikPenceresi::Ac() {
 
     gTema = TemaOlustur();
     olcek_ = GetDpiForSystem() / 96.0f;
-    int gen = (int)(600 * olcek_), yuk = (int)(820 * olcek_);
+    int gen = (int)(600 * olcek_), yuk = (int)(866 * olcek_);  // +46: sekme cubugu
     RECT is{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &is, 0);
     yuk = std::min(yuk, (int)(is.bottom - is.top) - (int)(20 * olcek_));
@@ -240,6 +240,7 @@ void IstatistikPenceresi::Ac() {
     ImGui_ImplDX11_Init(gCihaz, gBaglam);
 
     veri_ = b_.veri();
+    if (b_.notlar) notlar_ = b_.notlar();
     kapat_ = false;
     ShowWindow(hwnd_, SW_SHOWNORMAL);
     UpdateWindow(hwnd_);
@@ -367,6 +368,14 @@ void IstatistikPenceresi::Stil() {
     c[ImGuiCol_ScrollbarGrabHovered] = Karistir(T.kenar, T.soluk, 0.3f);
     c[ImGuiCol_ScrollbarGrabActive] = Karistir(T.kenar, T.soluk, 0.5f);
     c[ImGuiCol_NavHighlight] = T.vurgu;
+    // Sekmeler: secili sekme kart renginde, ustunde vurgu renginde ince cizgi
+    s.TabRounding = 6;
+    c[ImGuiCol_Tab] = T.arka;
+    c[ImGuiCol_TabHovered] = Karistir(T.arka, T.vurgu, 0.12f);
+    c[ImGuiCol_TabSelected] = T.kart;
+    c[ImGuiCol_TabSelectedOverline] = T.vurgu;
+    c[ImGuiCol_TabDimmed] = T.arka;
+    c[ImGuiCol_TabDimmedSelected] = T.kart;
     s.ScaleAllSizes(olcek_);
 }
 
@@ -462,18 +471,10 @@ bool IstatistikPenceresi::SadeDugme(const char* yazi) {
 
 // ============================================================== Ana cizim
 
-void IstatistikPenceresi::Ciz() {
+void IstatistikPenceresi::OzetSekmesi() {
     const Tema& T = gTema;
     const float o = olcek_;
     ImGuiIO& io = ImGui::GetIO();
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape)) kapat_ = true;
-
-    ImGui::SetNextWindowPos(ImVec2(0, 0));
-    ImGui::SetNextWindowSize(io.DisplaySize);
-    ImGui::Begin("##ana", nullptr,
-                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImDrawList* dl = ImGui::GetWindowDrawList();
 
     // ---------------- Veriler: gunluk + acik oturum
@@ -693,7 +694,7 @@ void IstatistikPenceresi::Ciz() {
 
     // ---------------- Gun gun liste
     float altH = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;
-    float tabloKartH = std::max(170 * o, ImGui::GetContentRegionAvail().y - altH);
+    float tabloKartH = std::max(150 * o, ImGui::GetContentRegionAvail().y - altH);
     KartBasla("##tablo", genislik, tabloKartH);
     {
         ImGui::PushFont(baslik_);
@@ -757,8 +758,128 @@ void IstatistikPenceresi::Ciz() {
     }
     KartBitir();
 
+}
+
+// ============================================================== Notlar sekmesi
+
+void IstatistikPenceresi::NotlarSekmesi() {
+    const Tema& T = gTema;
+    const float o = olcek_;
+    float genislik = ImGui::GetContentRegionAvail().x;
+    float altH = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;
+    float kartH = std::max(150 * o, ImGui::GetContentRegionAvail().y - altH);
+    std::string tus = b_.notTusu ? U8(b_.notTusu()) : "Win+F8";
+
+    KartBasla("##notlar", genislik, kartH);
+    if (notlar_.empty()) {
+        ImGui::Dummy(ImVec2(0, 6 * o));
+        ImGui::PushFont(baslik_);
+        Yazi("Henüz not yok");
+        ImGui::PopFont();
+        ImGui::PushTextWrapPos(0.0f);
+        RenkliYazi(T.soluk, "Çalışırken aklına bir şey takılınca " + tus +
+                                " ile kısaca yaz ve işine dön. Notlar molada önüne gelir, hepsi burada durur.");
+        ImGui::PopTextWrapPos();
+    } else {
+        SYSTEMTIME simdi = util::YerelSimdi();
+        std::wstring bugun = util::TarihMetni(simdi), dun = util::TarihMetni(util::GunEkle(simdi, -1));
+        int silinecek = -1;
+
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0));
+        ImGui::BeginChild("##notListe", ImVec2(0, 0), ImGuiChildFlags_None);
+        std::wstring sonTarih;
+        for (int i = (int)notlar_.size() - 1; i >= 0; i--) {
+            const Not& n = notlar_[i];
+            if (n.tarih != sonTarih) {
+                if (!sonTarih.empty()) ImGui::Dummy(ImVec2(0, 6 * o));
+                std::string etiket;
+                SYSTEMTIME st{};
+                if (n.tarih == bugun)
+                    etiket = "Bugün";
+                else if (n.tarih == dun)
+                    etiket = "Dün";
+                else if (util::TarihCoz(n.tarih, st))
+                    etiket = std::format("{} {} · {}", st.wDay, AY_ADLARI[(st.wMonth + 11) % 12],
+                                         U8(util::GunKisaAdi(st.wDayOfWeek)));
+                else
+                    etiket = U8(n.tarih);
+                ImGui::PushFont(baslik_);
+                RenkliYazi(n.tarih == bugun ? T.yesil : T.yazi, etiket);
+                ImGui::PopFont();
+                sonTarih = n.tarih;
+            }
+
+            ImGui::PushID(i);
+            float x0 = ImGui::GetCursorPosX();
+            float w = ImGui::GetContentRegionAvail().x;
+            float silW = ImGui::GetFrameHeight();
+            RenkliYazi(T.silik, U8(n.saat));
+            ImGui::SameLine(x0 + w - silW);
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Karistir(T.kart, T.domates, 0.18f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, Karistir(T.kart, T.domates, 0.30f));
+            ImGui::PushStyleColor(ImGuiCol_Text, T.silik);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, 0));
+            if (ImGui::Button("×", ImVec2(silW, ImGui::GetTextLineHeight()))) silinecek = i;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Notu sil");
+            ImGui::PopStyleVar();
+            ImGui::PopStyleColor(4);
+            ImGui::SameLine(x0 + 52 * o);
+            ImGui::PushTextWrapPos(x0 + w - silW - 8 * o);
+            Yazi(U8(n.metin));
+            ImGui::PopTextWrapPos();
+            ImGui::PopID();
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleColor();
+
+        if (silinecek >= 0 && b_.notSil) {
+            b_.notSil(notlar_[silinecek]);
+            notlar_ = b_.notlar();
+        }
+    }
+    KartBitir();
+}
+
+// ============================================================== Pencere
+
+void IstatistikPenceresi::VeriYenile() {
+    if (!hwnd_) return;
+    veri_ = b_.veri();
+    if (b_.notlar) notlar_ = b_.notlar();
+}
+
+void IstatistikPenceresi::Ciz() {
+    const Tema& T = gTema;
+    const float o = olcek_;
+    ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape)) kapat_ = true;
+
+    ImGui::SetNextWindowPos(ImVec2(0, 0));
+    ImGui::SetNextWindowSize(io.DisplaySize);
+    ImGui::Begin("##ana", nullptr,
+                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoBringToFrontOnFocus);
+
+    if (ImGui::BeginTabBar("##sekmeler")) {
+        if (ImGui::BeginTabItem("Özet")) {
+            ImGui::Dummy(ImVec2(0, 4 * o));
+            OzetSekmesi();
+            ImGui::EndTabItem();
+        }
+        std::string notEtiket = notlar_.empty() ? std::string("Notlar") : std::format("Notlar ({})", notlar_.size());
+        notEtiket += "###notlar";
+        if (ImGui::BeginTabItem(notEtiket.c_str())) {
+            ImGui::Dummy(ImVec2(0, 4 * o));
+            NotlarSekmesi();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
+
     // ---------------- Alt satir
-    if (SadeDugme("Yenile")) veri_ = b_.veri();
+    if (SadeDugme("Yenile")) VeriYenile();
     ImGui::SameLine();
     if (SadeDugme("Günlüğü aç")) b_.gunlukAc();
     ImGui::SameLine();

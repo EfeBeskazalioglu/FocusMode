@@ -23,6 +23,7 @@ struct Ayarlar {
     std::wstring baslatTusu = L"Win+F9";
     std::wstring bitirTusu = L"Win+F10";
     std::wstring molaTusu = L"Win+F12";
+    std::wstring notTusu = L"Win+F8";
 
     // [Masaustu]  mod: claude | mevcut | sabit
     std::wstring masaustuModu = L"claude";

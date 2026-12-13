@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(CalismaModu VERSION 0.2.0 LANGUAGES CXX)
+project(CalismaModu VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -34,6 +34,8 @@ add_executable(CalismaModu WIN32
   src/masaustu.cpp
   src/bildirim.cpp
   src/istatistik.cpp
+  src/notlar.cpp
+  src/hizlinot.cpp
   src/util.cpp
   src/app.manifest)
 

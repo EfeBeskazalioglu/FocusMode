@@ -4,8 +4,10 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "gunluk.h"
+#include "notlar.h"
 
 struct ImFont;
 struct ImVec4;
@@ -27,6 +29,9 @@ public:
         std::function<CanliDurum()> canli;
         std::function<void()> gunlukAc;
         std::function<void()> ayarlariAc;
+        std::function<std::vector<Not>()> notlar;
+        std::function<void(const Not&)> notSil;
+        std::function<std::wstring()> notTusu;
     };
 
     void Ayarla(HINSTANCE inst, HICON ikon, Baglanti b);
@@ -34,11 +39,14 @@ public:
     bool Acik() const { return hwnd_ != nullptr; }
     HWND Pencere() const { return hwnd_; }
     void Kare();
+    void VeriYenile();   // acik pencerenin verisini dosyalardan tazele
 
 private:
     static LRESULT CALLBACK PencereIslevi(HWND h, UINT m, WPARAM w, LPARAM l);
     void Kapat();
     void Ciz();
+    void OzetSekmesi();
+    void NotlarSekmesi();
     void Stil();
     void Fontlar();
 
@@ -62,4 +70,5 @@ private:
     ImFont* buyuk_ = nullptr;    // "Bugun" suresi
     ImFont* etiket_ = nullptr;   // kucuk etiketler
     std::map<std::wstring, GunVerisi> veri_;
+    std::vector<Not> notlar_;
 };

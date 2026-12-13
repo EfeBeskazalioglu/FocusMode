@@ -4,11 +4,14 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "ayarlar.h"
 #include "bildirim.h"
 #include "gunluk.h"
+#include "hizlinot.h"
 #include "istatistik.h"
+#include "notlar.h"
 
 constexpr UINT WM_UYGULAMA_TRAY = WM_APP + 1;
 constexpr UINT WM_UYGULAMA_GOSTER = WM_APP + 2;   // ikinci kopya acilmaya calisirsa
@@ -31,7 +34,9 @@ private:
     void CalismaBaslat();
     void MolaDegistir();
     void CalismaBitir();
+    void HizliNot();
     void Kapanirken();
+    std::wstring BekleyenNotlarMetni(size_t enFazla);
 
     // Oturum yardimcilari
     void Zamanlayici();
@@ -69,6 +74,9 @@ private:
     Gunluk gunluk_;
     Bildirim bildirim_;
     IstatistikPenceresi istatistik_;
+    HizliNotKutusu notKutusu_;
+    Notlar notlar_;
+    std::vector<std::wstring> bekleyenNotlar_;   // bu calisma parcasinda alinan, molada gosterilecek notlar
     HICON ikonKapali_ = nullptr, ikonCalisma_ = nullptr, ikonMola_ = nullptr;
     HWINEVENTHOOK onPlanHook_ = nullptr, baslikHook_ = nullptr;
     DWORD baslikPid_ = 0;
