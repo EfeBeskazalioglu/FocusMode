@@ -20,7 +20,7 @@ Windows için küçük bir odaklanma aracı: pomodoro, mola hatırlatmaları, di
 - **Günlük ve istatistik:** Her oturum bir CSV'ye yazılır. Tray ikonuna tıklayınca istatistik penceresi açılır:
   - **Özet:** bugün, bu hafta, son 14 günün grafiği ve gün gün liste. Listede bir güne tıklayınca o günün oturumları açılır: başlangıç, süre, pomodoro ve ders düzeltilebilir, oturum silinebilir. **+ Oturum ekle** ile bilgisayarsız çalıştığın bir süreyi de yazabilirsin.
   - **Dersler:** bu hafta / son 30 gün / tümü için ders başına süre ve en son ne zaman çalışıldığı.
-  - **Takvim:** son 12 ayın ısı haritası (GitHub tarzı), ders filtresi ve yıl özeti.
+  - **Takvim:** son 12 ayın ısı haritası (GitHub tarzı), ders filtresi ve yıl özeti. Bir günün üstüne gelince o gün hangi derse ne kadar çalıştığın görünür.
   - **Notlar:** hızlı notların hepsi.
 - **Güncelleme:** Günde bir GitHub'da yeni sürüm var mı diye bakar. Varsa tray menüsünde **Güncelle (vX)** çıkar; tıklayınca indirir, kendini değiştirir ve yeniden başlar. Kendiliğinden kurmaz, çalışma sürerken de güncellemez.
 

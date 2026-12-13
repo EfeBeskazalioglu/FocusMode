@@ -1174,6 +1174,47 @@ void IstatistikPenceresi::TakvimSekmesi() {
             if (h.g.dk > 0) {
                 Yazi(U8(util::SureMetni(h.g.dk)) + " çalışma");
                 RenkliYazi(T.soluk, std::format("{} pomodoro", h.g.pomo));
+                // Tumu secikken: o gun hangi derse ne kadar
+                if (!takvimFiltre_) {
+                    std::map<std::wstring, int> dersDk;
+                    for (const Kayit& k : kayitlar_)
+                        if (k.tarih == h.tarih) dersDk[k.ders] += k.dk;
+                    if (c.aktif && h.tarih == bugun) dersDk[c.ders] += c.calismaDk;
+                    std::vector<std::pair<std::wstring, int>> sira;
+                    for (auto& [d, dk] : dersDk)
+                        if (dk > 0) sira.push_back({d, dk});
+                    // Tek ve etiketsizse liste bir sey anlatmaz
+                    if (!sira.empty() && !(sira.size() == 1 && sira[0].first.empty())) {
+                        std::stable_sort(sira.begin(), sira.end(), [](auto& a, auto& b) { return a.second > b.second; });
+                        const size_t EN_COK = 6;
+                        if (sira.size() > EN_COK) {   // fazlasi "diger" olarak toplanir
+                            int diger = 0;
+                            for (size_t i = EN_COK - 1; i < sira.size(); i++) diger += sira[i].second;
+                            sira.resize(EN_COK - 1);
+                            sira.push_back({L"\x1F", diger});
+                        }
+                        ImGui::Dummy(ImVec2(0, 2 * o));
+                        ImGui::Separator();
+                        ImGui::Dummy(ImVec2(0, 1 * o));
+                        float adW = 0, sureW = 0;
+                        std::vector<std::pair<std::string, std::string>> satir;
+                        for (auto& [d, dk] : sira) {
+                            std::string ad = d == L"\x1F" ? "Diğer" : d.empty() ? "Etiketsiz" : U8(d);
+                            std::string sure = U8(util::SureMetni(dk));
+                            adW = std::max(adW, ImGui::CalcTextSize(ad.c_str()).x);
+                            sureW = std::max(sureW, ImGui::CalcTextSize(sure.c_str()).x);
+                            satir.push_back({ad, sure});
+                        }
+                        for (size_t i = 0; i < satir.size(); i++) {
+                            bool soluk = sira[i].first.empty() || sira[i].first == L"\x1F";
+                            RenkliYazi(soluk ? T.soluk : T.yazi, satir[i].first);
+                            ImGui::SameLine(adW + 18 * o + ImGui::GetStyle().WindowPadding.x);
+                            float x = ImGui::GetCursorPosX();
+                            ImGui::SetCursorPosX(x + sureW - ImGui::CalcTextSize(satir[i].second.c_str()).x);
+                            RenkliYazi(T.soluk, satir[i].second);
+                        }
+                    }
+                }
             } else {
                 RenkliYazi(T.soluk, "çalışma yok");
             }
