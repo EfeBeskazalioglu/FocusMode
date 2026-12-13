@@ -1,0 +1,211 @@
+#include "util.h"
+
+#include <shlobj.h>
+
+#include <cwchar>
+#include <format>
+#include <iterator>
+
+namespace util {
+
+std::wstring Genislet(const std::string& s) {
+    if (s.empty()) return {};
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    std::wstring w(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), n);
+    return w;
+}
+
+std::string Daralt(const std::wstring& w) {
+    if (w.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), (int)w.size(), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+std::wstring Kirp(const std::wstring& s) {
+    const wchar_t* bosluk = L" \t\r\n";
+    size_t a = s.find_first_not_of(bosluk);
+    if (a == std::wstring::npos) return {};
+    size_t b = s.find_last_not_of(bosluk);
+    return s.substr(a, b - a + 1);
+}
+
+std::wstring Kucuk(std::wstring s) {
+    if (!s.empty()) CharLowerBuffW(s.data(), (DWORD)s.size());
+    return s;
+}
+
+bool Icerir(const std::wstring& metin, const std::wstring& parca) {
+    if (parca.empty() || metin.empty()) return false;
+    return Kucuk(metin).find(Kucuk(parca)) != std::wstring::npos;
+}
+
+bool Esit(const std::wstring& a, const std::wstring& b) {
+    return CompareStringOrdinal(a.c_str(), (int)a.size(), b.c_str(), (int)b.size(), TRUE) == CSTR_EQUAL;
+}
+
+std::vector<std::wstring> Bol(const std::wstring& s, wchar_t ayirici) {
+    std::vector<std::wstring> parcalar;
+    size_t bas = 0;
+    while (true) {
+        size_t i = s.find(ayirici, bas);
+        if (i == std::wstring::npos) {
+            parcalar.push_back(s.substr(bas));
+            break;
+        }
+        parcalar.push_back(s.substr(bas, i - bas));
+        bas = i + 1;
+    }
+    return parcalar;
+}
+
+bool TamSayi(const std::wstring& s, int& sonuc) {
+    std::wstring k = Kirp(s);
+    if (k.empty()) return false;
+    wchar_t* son = nullptr;
+    long v = wcstol(k.c_str(), &son, 10);
+    if (!son || *son != L'\0') return false;
+    sonuc = (int)v;
+    return true;
+}
+
+std::wstring SureMetni(int dk) {
+    if (dk < 0) dk = 0;
+    if (dk >= 60) return std::format(L"{} sa {} dk", dk / 60, dk % 60);
+    return std::format(L"{} dk", dk);
+}
+
+std::wstring ExeYolu() {
+    wchar_t yol[MAX_PATH * 4];
+    DWORD n = GetModuleFileNameW(nullptr, yol, (DWORD)std::size(yol));
+    return std::wstring(yol, n);
+}
+
+std::wstring ExeKlasoru() {
+    std::wstring s = ExeYolu();
+    size_t i = s.find_last_of(L"\\/");
+    return i == std::wstring::npos ? L"." : s.substr(0, i);
+}
+
+std::wstring OrtamGenislet(const std::wstring& s) {
+    wchar_t buf[4096];
+    DWORD n = ExpandEnvironmentStringsW(s.c_str(), buf, (DWORD)std::size(buf));
+    return (n > 0 && n <= std::size(buf)) ? std::wstring(buf) : s;
+}
+
+int64_t SimdiMs() { return (int64_t)GetTickCount64(); }
+
+SYSTEMTIME YerelSimdi() {
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    return st;
+}
+
+std::wstring TarihMetni(const SYSTEMTIME& st) {
+    return std::format(L"{:04}-{:02}-{:02}", st.wYear, st.wMonth, st.wDay);
+}
+
+std::wstring SaatMetni(const SYSTEMTIME& st) {
+    return std::format(L"{:02}:{:02}", st.wHour, st.wMinute);
+}
+
+SYSTEMTIME GunEkle(const SYSTEMTIME& st, int gun) {
+    FILETIME ft;
+    SystemTimeToFileTime(&st, &ft);
+    ULARGE_INTEGER u;
+    u.LowPart = ft.dwLowDateTime;
+    u.HighPart = ft.dwHighDateTime;
+    long long deger = (long long)u.QuadPart + (long long)gun * 864000000000LL;   // 1 gun = 864e9 * 100ns
+    u.QuadPart = (unsigned long long)deger;
+    ft.dwLowDateTime = u.LowPart;
+    ft.dwHighDateTime = u.HighPart;
+    SYSTEMTIME sonuc;
+    FileTimeToSystemTime(&ft, &sonuc);   // wDayOfWeek da doldurulur
+    return sonuc;
+}
+
+bool TarihCoz(const std::wstring& s, SYSTEMTIME& sonuc) {
+    int y = 0, m = 0, d = 0;
+    if (swscanf_s(s.c_str(), L"%d-%d-%d", &y, &m, &d) != 3) return false;
+    SYSTEMTIME st{};
+    st.wYear = (WORD)y;
+    st.wMonth = (WORD)m;
+    st.wDay = (WORD)d;
+    st.wHour = 12;
+    FILETIME ft;
+    if (!SystemTimeToFileTime(&st, &ft)) return false;
+    return FileTimeToSystemTime(&ft, &sonuc) != FALSE;
+}
+
+std::wstring BuHaftaninPazartesisi() {
+    SYSTEMTIME st = YerelSimdi();
+    int geri = (st.wDayOfWeek + 6) % 7;   // Pazartesi = 0
+    return TarihMetni(GunEkle(st, -geri));
+}
+
+const wchar_t* GunKisaAdi(int haftaGunu) {
+    static const wchar_t* adlar[] = {L"Paz", L"Pzt", L"Sal", L"Çar", L"Per", L"Cum", L"Cmt"};
+    return adlar[((haftaGunu % 7) + 7) % 7];
+}
+
+bool DosyaVar(const std::wstring& yol) {
+    DWORD a = GetFileAttributesW(yol.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool DosyaOku(const std::wstring& yol, std::wstring& icerik) {
+    HANDLE h = CreateFileW(yol.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER boy{};
+    GetFileSizeEx(h, &boy);
+    std::string veri((size_t)boy.QuadPart, '\0');
+    DWORD okunan = 0;
+    BOOL ok = TRUE;
+    if (!veri.empty()) ok = ReadFile(h, veri.data(), (DWORD)veri.size(), &okunan, nullptr);
+    CloseHandle(h);
+    if (!ok) return false;
+    veri.resize(okunan);
+    if (veri.size() >= 3 && (unsigned char)veri[0] == 0xEF && (unsigned char)veri[1] == 0xBB &&
+        (unsigned char)veri[2] == 0xBF)
+        veri.erase(0, 3);
+    icerik = Genislet(veri);
+    return true;
+}
+
+bool DosyaYaz(const std::wstring& yol, const std::wstring& icerik, bool bom) {
+    KlasoruOlustur(yol);
+    HANDLE h = CreateFileW(yol.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    std::string veri = Daralt(icerik);
+    if (bom) veri.insert(0, "\xEF\xBB\xBF");
+    DWORD yazilan = 0;
+    BOOL ok = WriteFile(h, veri.data(), (DWORD)veri.size(), &yazilan, nullptr);
+    CloseHandle(h);
+    return ok && yazilan == veri.size();
+}
+
+bool DosyayaEkle(const std::wstring& yol, const std::wstring& icerik) {
+    KlasoruOlustur(yol);
+    HANDLE h = CreateFileW(yol.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    std::string veri = Daralt(icerik);
+    DWORD yazilan = 0;
+    BOOL ok = WriteFile(h, veri.data(), (DWORD)veri.size(), &yazilan, nullptr);
+    CloseHandle(h);
+    return ok && yazilan == veri.size();
+}
+
+void KlasoruOlustur(const std::wstring& dosyaYolu) {
+    size_t i = dosyaYolu.find_last_of(L"\\/");
+    if (i == std::wstring::npos || i == 0) return;
+    std::wstring klasor = dosyaYolu.substr(0, i);
+    if (GetFileAttributesW(klasor.c_str()) == INVALID_FILE_ATTRIBUTES)
+        SHCreateDirectoryExW(nullptr, klasor.c_str(), nullptr);
+}
+
+}  // namespace util

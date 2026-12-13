@@ -1,0 +1,42 @@
+#pragma once
+#include <windows.h>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// Kucuk yardimci fonksiyonlar: metin donusumu, tarih, dosya.
+namespace util {
+
+std::wstring Genislet(const std::string& utf8);   // UTF-8 -> UTF-16
+std::string Daralt(const std::wstring& wide);     // UTF-16 -> UTF-8
+
+std::wstring Kirp(const std::wstring& s);
+std::wstring Kucuk(std::wstring s);
+bool Icerir(const std::wstring& metin, const std::wstring& parca);   // buyuk/kucuk harf duyarsiz
+bool Esit(const std::wstring& a, const std::wstring& b);             // buyuk/kucuk harf duyarsiz
+std::vector<std::wstring> Bol(const std::wstring& s, wchar_t ayirici);
+bool TamSayi(const std::wstring& s, int& sonuc);
+
+std::wstring SureMetni(int dakika);   // "2 sa 5 dk" / "45 dk"
+std::wstring ExeKlasoru();
+std::wstring ExeYolu();
+std::wstring OrtamGenislet(const std::wstring& s);
+int64_t SimdiMs();
+
+// Tarih (yerel saat)
+SYSTEMTIME YerelSimdi();
+std::wstring TarihMetni(const SYSTEMTIME& st);   // yyyy-MM-dd
+std::wstring SaatMetni(const SYSTEMTIME& st);    // HH:mm
+SYSTEMTIME GunEkle(const SYSTEMTIME& st, int gun);
+bool TarihCoz(const std::wstring& s, SYSTEMTIME& sonuc);
+std::wstring BuHaftaninPazartesisi();
+const wchar_t* GunKisaAdi(int haftaGunu);       // 0 = Pazar
+
+// Dosya (UTF-8)
+bool DosyaVar(const std::wstring& yol);
+bool DosyaOku(const std::wstring& yol, std::wstring& icerik);
+bool DosyaYaz(const std::wstring& yol, const std::wstring& icerik, bool bom);
+bool DosyayaEkle(const std::wstring& yol, const std::wstring& icerik);
+void KlasoruOlustur(const std::wstring& dosyaYolu);
+
+}  // namespace util

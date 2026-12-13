@@ -1,0 +1,10 @@
+# Derleme ciktilari
+build/
+out/
+.vs/
+.vscode/
+CMakeUserPresets.json
+
+# Kisisel ayar ve gunluk dosyalari repoya girmez
+*.ini
+*.csv

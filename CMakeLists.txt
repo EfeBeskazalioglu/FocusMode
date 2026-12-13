@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.21)
+project(CalismaModu VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Statik CRT: tek basina calisan, ek DLL istemeyen bir exe
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# Dear ImGui (istatistik penceresi icin)
+include(FetchContent)
+FetchContent_Declare(imgui
+  URL https://github.com/ocornut/imgui/archive/refs/tags/v1.91.8.zip
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(imgui)
+
+add_library(imgui STATIC
+  ${imgui_SOURCE_DIR}/imgui.cpp
+  ${imgui_SOURCE_DIR}/imgui_draw.cpp
+  ${imgui_SOURCE_DIR}/imgui_tables.cpp
+  ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp)
+target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_compile_definitions(imgui PUBLIC UNICODE _UNICODE)
+
+add_executable(CalismaModu WIN32
+  src/main.cpp
+  src/uygulama.cpp
+  src/ayarlar.cpp
+  src/gunluk.cpp
+  src/masaustu.cpp
+  src/bildirim.cpp
+  src/istatistik.cpp
+  src/util.cpp
+  src/app.manifest)
+
+target_compile_definitions(CalismaModu PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
+  CALISMA_MODU_SURUM="${PROJECT_VERSION}")
+target_link_libraries(CalismaModu PRIVATE imgui d3d11 dxgi d3dcompiler user32 shell32 ole32 uuid
+  advapi32 gdi32 dwmapi shlwapi)
+
+if(MSVC)
+  target_compile_options(CalismaModu PRIVATE /utf-8 /W3 /permissive-)
+  target_compile_options(imgui PRIVATE /utf-8)
+endif()
