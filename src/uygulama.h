@@ -9,6 +9,7 @@
 #include "ayarlar.h"
 #include "bildirim.h"
 #include "derssecici.h"
+#include "guncelleme.h"
 #include "gunluk.h"
 #include "hizlinot.h"
 #include "istatistik.h"
@@ -16,11 +17,13 @@
 
 constexpr UINT WM_UYGULAMA_TRAY = WM_APP + 1;
 constexpr UINT WM_UYGULAMA_GOSTER = WM_APP + 2;   // ikinci kopya acilmaya calisirsa
+constexpr UINT WM_UYGULAMA_GUNCELLEME = WM_APP + 3;   // guncelleme denetimi/indirmesi bitti
 
 // Calisma modunun beyni: tray ikonu, kisayollar, oturum/mola durumu, soft-block.
 class Uygulama {
 public:
-    bool Baslat(HINSTANCE inst, const std::wstring& ayarYolu);
+    // guncellendi: kendini guncelleyen eski kopyanin yerine acildi
+    bool Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncellendi);
     int Calistir();
 
     // WinEvent hook'undan cagrilir
@@ -39,6 +42,9 @@ private:
     void MolaDegistir();
     void CalismaBitir();
     void HizliNot();
+    void Guncelle();
+    void GuncellemeMesaji(WPARAM tur);
+    void GuncellemeyiKur();
     void Kapanirken();
     std::wstring BekleyenNotlarMetni(size_t enFazla);
 
@@ -82,6 +88,9 @@ private:
     HizliNotKutusu notKutusu_;
     DersSecici dersSecici_;
     Notlar notlar_;
+    Guncelleme guncelleme_;
+    std::wstring yeniSurum_, bildirilenSurum_;   // bulunan guncelleme ("v0.4.0")
+    bool guncelleniyor_ = false;
     std::vector<std::wstring> bekleyenNotlar_;   // bu calisma parcasinda alinan, molada gosterilecek notlar
     HICON ikonKapali_ = nullptr, ikonCalisma_ = nullptr, ikonMola_ = nullptr;
     HWINEVENTHOOK onPlanHook_ = nullptr, baslikHook_ = nullptr;

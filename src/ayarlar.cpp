@@ -188,6 +188,7 @@ Ayarlar AyarMetniniCoz(const std::wstring& icerik, std::vector<std::wstring>& uy
     sayi(L"pomodoro.hareketsiz_soru_dk", a.hareketsizSoruDk);
 
     metin(L"gunluk.dosya", a.gunlukDosyasi);
+    mantik(L"genel.guncelleme_kontrol", a.guncellemeKontrol);
 
     sayi(L"engelleme.tekrar_suresi_sn", a.tekrarSuresiSn);
     sayi(L"engelleme.izin_dk", a.izinDk);
@@ -292,6 +293,11 @@ std::wstring AyarMetni(const Ayarlar& a) {
     satir(L"; Birden fazla bilgisayarda aynı günlüğü kullanmak için senkronize bir klasör ver.");
     satir(L"; %USERPROFILE% gibi değişkenler kullanılabilir.");
     deger(L"dosya", a.gunlukDosyasi);
+    satir(L"");
+    satir(L"[Genel]");
+    satir(L"; Açılıştan 1 dk sonra ve günde bir GitHub'da yeni sürüm var mı diye bakılır.");
+    satir(L"; Yeni sürüm varsa tray menüsünde \"Güncelle\" çıkar; kendiliğinden kurulmaz.");
+    deger(L"guncelleme_kontrol", Evet(a.guncellemeKontrol));
     satir(L"");
     satir(L"[Engelleme]");
     satir(L"; Uyarıdan sonra bu kadar saniye içinde tekrar açarsan izin verilir");

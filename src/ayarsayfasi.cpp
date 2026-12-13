@@ -102,6 +102,7 @@ struct AyarTaslagi {
     std::vector<SiteTaslak> siteler;
     int acilacakKural = -1;   // yeni eklenen uygulama kurali acik gelsin
     bool otomatik = false;
+    bool guncellemeKontrol = true;
     // Son kaydetmenin sonucu
     std::vector<std::string> sonuc;
     bool sonucHata = false;
@@ -165,6 +166,7 @@ void IstatistikPenceresi::TaslakYukle() {
         t->uygulamalar.push_back({U8(k.ad), VirgulleBirlestir(k.exeler), U8(k.yol), U8(k.baslikDesen)});
     for (auto& k : a.siteler) t->siteler.push_back({U8(k.ad), U8(k.baslikDesen)});
     t->otomatik = b_.otomatikAcik ? b_.otomatikAcik() : false;
+    t->guncellemeKontrol = a.guncellemeKontrol;
     taslak_ = t;
 }
 
@@ -228,6 +230,7 @@ void IstatistikPenceresi::AyarlariKaydet() {
     for (auto& d : t.dersler)
         if (!Temiz(d).empty()) a.dersler.push_back(Temiz(d));
     a.gunlukDosyasi = Temiz(t.gunlukDosyasi);
+    a.guncellemeKontrol = t.guncellemeKontrol;
     a.tekrarSuresiSn = std::max(0, t.tekrarSuresiSn);
     a.izinDk = std::max(0, t.izinDk);
     a.tarayicilar = VirgulleAyir(t.tarayicilar);
@@ -597,7 +600,7 @@ void IstatistikPenceresi::AyarSayfasi() {
     KartBitir();
 
     // ---------------- Gunluk ve baslangic
-    bolumBasla("##bGunluk", "Günlük ve başlangıç",
+    bolumBasla("##bGunluk", "Genel",
                "Günlük dosyası boşsa exe'nin yanındaki calisma_gunlugu.csv kullanılır. Senkronize bir klasör "
                "verirsen birden fazla bilgisayarda aynı günlük kullanılır.");
     {
@@ -626,6 +629,9 @@ void IstatistikPenceresi::AyarSayfasi() {
         }
     }
     ImGui::Checkbox("Windows açılınca başlat", &t.otomatik);
+    ImGui::Checkbox("Yeni sürümleri denetle", &t.guncellemeKontrol);
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Günde bir GitHub'a bakılır; yeni sürüm varsa tray menüsünde \"Güncelle\" çıkar.");
     KartBitir();
 
     ImGui::PopStyleVar(2);

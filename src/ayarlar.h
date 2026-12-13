@@ -58,6 +58,9 @@ struct Ayarlar {
     // [Gunluk]
     std::wstring gunlukDosyasi;   // bossa exe'nin yaninda
 
+    // [Genel]
+    bool guncellemeKontrol = true;   // GitHub'da yeni surum var mi diye bak
+
     // [Engelleme]
     int tekrarSuresiSn = 60;
     int izinDk = 10;

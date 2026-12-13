@@ -12,11 +12,25 @@
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     std::wstring ayarYolu = VarsayilanAyarYolu();
+    DWORD eskiPid = 0;   // --guncellendi: yerine gectigimiz kopya
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    for (int i = 1; argv && i + 1 < argc; i++)
+    for (int i = 1; argv && i + 1 < argc; i++) {
         if (_wcsicmp(argv[i], L"--config") == 0) ayarYolu = argv[i + 1];
+        if (_wcsicmp(argv[i], L"--guncellendi") == 0) eskiPid = (DWORD)_wtoi(argv[i + 1]);
+    }
     if (argv) LocalFree(argv);
+
+    // Guncellemeden sonra: eski kopya kapanana kadar bekle (tek kopya kilidini o tutuyor), sonra eski exe'yi sil
+    std::wstring eskiExe = util::ExeYolu();
+    eskiExe = eskiExe.substr(0, eskiExe.size() - 4) + L".old.exe";
+    if (eskiPid) {
+        if (HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, eskiPid)) {
+            WaitForSingleObject(h, 20000);
+            CloseHandle(h);
+        }
+    }
+    for (int i = 0; i < 10 && util::DosyaVar(eskiExe) && !DeleteFileW(eskiExe.c_str()); i++) Sleep(200);
 
     // Tek kopya: zaten calisiyorsa istatistik penceresini ac ve cik.
     // Baska bir ayar dosyasiyla (--config) calisan kopya ayri sayilir (test icin).
@@ -35,7 +49,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     {
         Uygulama uygulama;
         gUygulama = &uygulama;
-        if (uygulama.Baslat(inst, ayarYolu)) sonuc = uygulama.Calistir();
+        if (uygulama.Baslat(inst, ayarYolu, eskiPid != 0)) sonuc = uygulama.Calistir();
         gUygulama = nullptr;
     }
     CoUninitialize();

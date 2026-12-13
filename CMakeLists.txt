@@ -39,13 +39,19 @@ add_executable(CalismaModu WIN32
   src/notlar.cpp
   src/hizlinot.cpp
   src/derssecici.cpp
+  src/guncelleme.cpp
   src/util.cpp
   src/app.manifest)
 
+# Guncellemeyi denemek icin eski surum gibi gorunen bir derleme: -DTEST_SURUMU=0.0.1
+set(CALISMA_MODU_SURUM "${PROJECT_VERSION}")
+if(TEST_SURUMU)
+  set(CALISMA_MODU_SURUM "${TEST_SURUMU}")
+endif()
 target_compile_definitions(CalismaModu PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
-  CALISMA_MODU_SURUM="${PROJECT_VERSION}")
+  CALISMA_MODU_SURUM="${CALISMA_MODU_SURUM}")
 target_link_libraries(CalismaModu PRIVATE imgui d3d11 dxgi d3dcompiler user32 shell32 ole32 uuid
-  advapi32 gdi32 dwmapi shlwapi comdlg32)
+  advapi32 gdi32 dwmapi shlwapi comdlg32 winhttp)
 
 if(MSVC)
   target_compile_options(CalismaModu PRIVATE /utf-8 /W3 /permissive-)

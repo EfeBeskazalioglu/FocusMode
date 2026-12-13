@@ -34,6 +34,7 @@ enum Komut : UINT {
     K_CIKIS,
     K_NOT,
     K_DERS,
+    K_GUNCELLE,
 };
 
 // Tray icin yuvarlak ikon (calisirken yesil, molada turuncu, kapaliyken gri halka)
@@ -106,7 +107,7 @@ int Dakika(int64_t ms) { return (int)std::llround(ms / 60000.0); }
 
 // ============================== Baslatma ve dongu ==============================
 
-bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu) {
+bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncellendi) {
     inst_ = inst;
     ayarYolu_ = ayarYolu;
     ozelAyarYolu_ = !util::Esit(ayarYolu, VarsayilanAyarYolu());
@@ -147,6 +148,8 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu) {
 
     AyarlariYukle(true);
     TrayEkle();
+    guncelleme_.Baslat(hwnd_, WM_UYGULAMA_GUNCELLEME, ayar_.guncellemeKontrol);
+    if (guncellendi) bildirim_.Goster(L"Çalışma Modu güncellendi: v" + util::Genislet(CALISMA_MODU_SURUM), 6000);
     return true;
 }
 
@@ -206,6 +209,9 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
         case WM_UYGULAMA_GOSTER:
             istatistik_.Ac();
             return 0;
+        case WM_UYGULAMA_GUNCELLEME:
+            GuncellemeMesaji(w);
+            return 0;
         case WM_COMMAND:
             switch (LOWORD(w)) {
                 case K_ISTATISTIK: istatistik_.Ac(); break;
@@ -214,6 +220,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
                 case K_BITIR: CalismaBitir(); break;
                 case K_NOT: HizliNot(); break;
                 case K_DERS: DersSec(); break;
+                case K_GUNCELLE: Guncelle(); break;
                 case K_AYAR_AC: istatistik_.AyarlariAc(); break;
                 case K_AYAR_YENILE: AyarlariYukle(false); break;
                 case K_GUNLUK_AC: masaustu::Calistir(gunluk_.Dosya()); break;
@@ -231,6 +238,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_DESTROY: {
             HookDurdur();
+            guncelleme_.Durdur();
             NOTIFYICONDATAW nid{};
             nid.cbSize = sizeof(nid);
             nid.hWnd = hwnd_;
@@ -764,6 +772,89 @@ void Uygulama::PencereyiKontrolEt(HWND pencere) {
                                  ayar_.tekrarSuresiSn));
 }
 
+// ================================= Guncelleme ==================================
+
+namespace {
+// CalismaModu.exe -> CalismaModu.new.exe / CalismaModu.old.exe
+std::wstring YanDosya(const std::wstring& exe, const wchar_t* ek) {
+    size_t n = exe.size();
+    if (n > 4 && util::Esit(exe.substr(n - 4), L".exe")) return exe.substr(0, n - 4) + ek;
+    return exe + ek;
+}
+}  // namespace
+
+void Uygulama::GuncellemeMesaji(WPARAM tur) {
+    Guncelleme::Surum s;
+    if (tur == GUNCELLEME_VAR) {
+        if (!guncelleme_.Bulunan(s)) return;
+        yeniSurum_ = s.etiket;
+        if (bildirilenSurum_ != s.etiket) {   // ayni surum icin bir kez
+            bildirilenSurum_ = s.etiket;
+            bildirim_.Goster(L"Yeni sürüm var: " + s.etiket + L"\nTray menüsünden \"Güncelle (" + s.etiket +
+                                 L")\" ile kurabilirsin.",
+                             8000);
+        }
+    } else if (tur == GUNCELLEME_INDIRILDI) {
+        GuncellemeyiKur();
+    } else {
+        guncelleniyor_ = false;
+        bildirim_.Goster(L"Güncelleme indirilemedi. Daha sonra tekrar dene.", 6000);
+    }
+}
+
+void Uygulama::Guncelle() {
+    if (guncelleniyor_ || yeniSurum_.empty()) return;
+    if (aktif_) {   // acik oturum yarida kalmasin
+        bildirim_.Goster(L"Güncellemeyi çalışmayı bitirince yapabilirsin (" + ayar_.bitirTusu + L").", 6000);
+        return;
+    }
+    guncelleniyor_ = true;
+    bildirim_.Goster(yeniSurum_ + L" indiriliyor…", 4000);
+    guncelleme_.Indir(YanDosya(util::ExeYolu(), L".new.exe"));
+}
+
+// Indirilen exe'yi calisanin yerine koyar, yenisini baslatir ve kapanir
+void Uygulama::GuncellemeyiKur() {
+    std::wstring exe = util::ExeYolu();
+    std::wstring yeni = YanDosya(exe, L".new.exe"), eski = YanDosya(exe, L".old.exe");
+    auto vazgec = [&](const std::wstring& neden) {
+        guncelleniyor_ = false;
+        DeleteFileW(yeni.c_str());
+        bildirim_.Goster(neden, 8000);
+    };
+    if (aktif_) {
+        vazgec(L"Çalışma sürerken güncelleme kurulmadı. Bitirince tekrar dene.");
+        return;
+    }
+    // Calisan exe silinemez ama yeniden adlandirilabilir
+    DeleteFileW(eski.c_str());
+    if (!MoveFileExW(exe.c_str(), eski.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        vazgec(L"Güncelleme kurulamadı: exe yeniden adlandırılamadı.");
+        return;
+    }
+    if (!MoveFileExW(yeni.c_str(), exe.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        MoveFileExW(eski.c_str(), exe.c_str(), MOVEFILE_REPLACE_EXISTING);
+        vazgec(L"Güncelleme kurulamadı: yeni exe yerine konamadı.");
+        return;
+    }
+    std::wstring komut = L"\"" + exe + L"\" --guncellendi " + std::to_wstring(GetCurrentProcessId());
+    if (ozelAyarYolu_) komut += L" --config \"" + ayarYolu_ + L"\"";
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), komut.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+        // Geri al: eski exe yerine donsun
+        MoveFileExW(exe.c_str(), yeni.c_str(), MOVEFILE_REPLACE_EXISTING);
+        MoveFileExW(eski.c_str(), exe.c_str(), MOVEFILE_REPLACE_EXISTING);
+        vazgec(L"Güncelleme kurulamadı: yeni sürüm başlatılamadı.");
+        return;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    Kapanirken();
+    DestroyWindow(hwnd_);
+}
+
 // ============================== Tray, menu, ayarlar ============================
 
 void Uygulama::TrayEkle() {
@@ -809,6 +900,9 @@ void Uygulama::TrayGuncelle() {
 void Uygulama::MenuGoster() {
     HMENU m = CreatePopupMenu();
     AppendMenuW(m, MF_STRING, K_ISTATISTIK, L"İstatistikler");
+    if (!yeniSurum_.empty())
+        AppendMenuW(m, MF_STRING | (guncelleniyor_ ? MF_GRAYED : 0), K_GUNCELLE,
+                    (guncelleniyor_ ? L"Güncelleniyor (" + yeniSurum_ + L")…" : L"Güncelle (" + yeniSurum_ + L")").c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, K_BASLAT,
                 (aktif_ ? std::wstring(L"Çalışma masaüstüne dön") : std::wstring(L"Çalışmaya başla")).append(L"\t" + ayar_.baslatTusu).c_str());
@@ -867,6 +961,7 @@ std::vector<std::wstring> Uygulama::AyarlariYukle(bool ilk, bool sessiz) {
     }
     if (aktif_) TrayGuncelle();
     istatistik_.VeriYenile();
+    guncelleme_.Etkin(ayar_.guncellemeKontrol);
     return uyarilar;
 }
 
