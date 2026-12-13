@@ -519,6 +519,11 @@ CanliDurum Uygulama::Canli() const {
     c.pomodoro = oturumPomodoro_;
     c.kacma = denemeSayisi_;
     c.moladaGecenDk = molada_ ? (int)((simdi - molaBaslangic_) / 60000) : 0;
+    c.moladaGecenSn = molada_ ? (int)((simdi - molaBaslangic_) / 1000) : 0;
+    c.kesintisizSn = molada_ ? 0 : (int)((simdi - kesintisizBaslangic_) / 1000);
+    c.pomodoroHedefDk = ayar_.molaOneriDk;
+    c.molaHedefDk = uzunMola_ ? ayar_.uzunMolaDk : ayar_.molaDk;
+    c.siradakiPomodoro = BugunPomodoro() + 1;
     return c;
 }
 

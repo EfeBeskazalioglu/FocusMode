@@ -18,6 +18,10 @@ std::vector<std::wstring> Bol(const std::wstring& s, wchar_t ayirici);
 bool TamSayi(const std::wstring& s, int& sonuc);
 
 std::wstring SureMetni(int dakika);   // "2 sa 5 dk" / "45 dk"
+
+// Windows gorunumu
+bool KoyuTema();           // uygulamalar icin koyu tema secili mi
+COLORREF VurguRengi();     // Windows vurgu rengi
 std::wstring ExeKlasoru();
 std::wstring ExeYolu();
 std::wstring OrtamGenislet(const std::wstring& s);

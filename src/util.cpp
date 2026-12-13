@@ -77,6 +77,22 @@ std::wstring SureMetni(int dk) {
     return std::format(L"{} dk", dk);
 }
 
+static DWORD RegDword(const wchar_t* yol, const wchar_t* ad, DWORD varsayilan) {
+    DWORD deger = 0, boy = sizeof(deger);
+    if (RegGetValueW(HKEY_CURRENT_USER, yol, ad, RRF_RT_REG_DWORD, nullptr, &deger, &boy) == ERROR_SUCCESS)
+        return deger;
+    return varsayilan;
+}
+
+bool KoyuTema() {
+    return RegDword(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", 1) == 0;
+}
+
+COLORREF VurguRengi() {
+    DWORD abgr = RegDword(L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", 0xFFD47800);   // varsayilan #0078D4
+    return RGB(abgr & 0xFF, (abgr >> 8) & 0xFF, (abgr >> 16) & 0xFF);
+}
+
 std::wstring ExeYolu() {
     wchar_t yol[MAX_PATH * 4];
     DWORD n = GetModuleFileNameW(nullptr, yol, (DWORD)std::size(yol));

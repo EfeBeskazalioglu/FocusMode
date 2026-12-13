@@ -2,6 +2,8 @@
 
 #include <dwmapi.h>
 
+#include "util.h"
+
 namespace {
 const wchar_t* SINIF = L"CalismaModuBildirim";
 const UINT_PTR ZAMANLAYICI = 1;
@@ -21,7 +23,7 @@ bool Bildirim::Olustur(HINSTANCE inst) {
     hwnd_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT,
                             SINIF, L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, inst, this);
     if (!hwnd_) return false;
-    SetLayeredWindowAttributes(hwnd_, 0, 240, LWA_ALPHA);
+    SetLayeredWindowAttributes(hwnd_, 0, 250, LWA_ALPHA);
     DWM_WINDOW_CORNER_PREFERENCE kose = DWMWCP_ROUND;
     DwmSetWindowAttribute(hwnd_, DWMWA_WINDOW_CORNER_PREFERENCE, &kose, sizeof(kose));
     dpi_ = GetDpiForSystem();
@@ -33,13 +35,18 @@ bool Bildirim::Olustur(HINSTANCE inst) {
 void Bildirim::Goster(const std::wstring& metin, int ms) {
     if (!hwnd_) return;
     metin_ = metin;
+    koyu_ = util::KoyuTema();
+    vurgu_ = util::VurguRengi();
+    COLORREF kenar = koyu_ ? RGB(58, 61, 68) : RGB(222, 226, 232);
+    DwmSetWindowAttribute(hwnd_, DWMWA_BORDER_COLOR, &kenar, sizeof(kenar));
 
     HMONITOR mon = MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     GetMonitorInfoW(mon, &mi);
 
-    int bosX = Olcekle(16, dpi_), bosY = Olcekle(12, dpi_), genislik = Olcekle(360, dpi_);
+    int solBos = Olcekle(20, dpi_), sagBos = Olcekle(18, dpi_), bosY = Olcekle(13, dpi_);
+    int genislik = Olcekle(340, dpi_);
     HDC dc = GetDC(hwnd_);
     HGDIOBJ eski = SelectObject(dc, font_);
     RECT r{0, 0, genislik, 0};
@@ -47,10 +54,10 @@ void Bildirim::Goster(const std::wstring& metin, int ms) {
     SelectObject(dc, eski);
     ReleaseDC(hwnd_, dc);
 
-    int w = (r.right - r.left) + 2 * bosX;
+    int w = (r.right - r.left) + solBos + sagBos;
     int h = (r.bottom - r.top) + 2 * bosY;
-    int kenar = Olcekle(20, dpi_);
-    SetWindowPos(hwnd_, HWND_TOPMOST, mi.rcWork.right - w - kenar, mi.rcWork.bottom - h - kenar, w, h,
+    int kenarBos = Olcekle(20, dpi_);
+    SetWindowPos(hwnd_, HWND_TOPMOST, mi.rcWork.right - w - kenarBos, mi.rcWork.bottom - h - kenarBos, w, h,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(hwnd_, nullptr, TRUE);
     UpdateWindow(hwnd_);
@@ -60,14 +67,22 @@ void Bildirim::Goster(const std::wstring& metin, int ms) {
 void Bildirim::Ciz(HDC dc) {
     RECT r;
     GetClientRect(hwnd_, &r);
-    HBRUSH arka = CreateSolidBrush(RGB(32, 32, 32));
+    HBRUSH arka = CreateSolidBrush(koyu_ ? RGB(40, 42, 47) : RGB(255, 255, 255));
     FillRect(dc, &r, arka);
     DeleteObject(arka);
+
+    // Solda vurgu renginde ince serit
+    RECT serit{0, 0, Olcekle(4, dpi_), r.bottom};
+    HBRUSH vurgu = CreateSolidBrush(vurgu_);
+    FillRect(dc, &serit, vurgu);
+    DeleteObject(vurgu);
+
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(240, 240, 240));
+    SetTextColor(dc, koyu_ ? RGB(236, 238, 241) : RGB(26, 28, 32));
     HGDIOBJ eski = SelectObject(dc, font_);
-    InflateRect(&r, -Olcekle(16, dpi_), -Olcekle(12, dpi_));
-    DrawTextW(dc, metin_.c_str(), -1, &r, DT_WORDBREAK | DT_NOPREFIX);
+    RECT yazi{r.left + Olcekle(20, dpi_), r.top + Olcekle(13, dpi_), r.right - Olcekle(18, dpi_),
+              r.bottom - Olcekle(13, dpi_)};
+    DrawTextW(dc, metin_.c_str(), -1, &yazi, DT_WORDBREAK | DT_NOPREFIX);
     SelectObject(dc, eski);
 }
 

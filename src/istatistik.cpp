@@ -1,6 +1,7 @@
 #include "istatistik.h"
 
 #include <d3d11.h>
+#include <dwmapi.h>
 #include <shlobj.h>
 
 #include <algorithm>
@@ -8,17 +9,24 @@
 #include <format>
 #include <vector>
 
+#define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include "masaustu.h"
 #include "util.h"
 
+#ifndef CALISMA_MODU_SURUM
+#define CALISMA_MODU_SURUM "dev"
+#endif
+
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 namespace {
 
 const wchar_t* SINIF = L"CalismaModuIstatistik";
+
+// ------------------------------------------------------------------ DirectX 11
 
 ID3D11Device* gCihaz = nullptr;
 ID3D11DeviceContext* gBaglam = nullptr;
@@ -82,14 +90,89 @@ void CihazBirak() {
     }
 }
 
-void Yazi(const std::wstring& w) {
-    std::string s = util::Daralt(w);
-    ImGui::TextUnformatted(s.c_str());
+// ------------------------------------------------------------------ Tema
+
+ImVec4 Hex(uint32_t rgb, float a = 1.0f) {
+    return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, a);
 }
 
-ImU32 Renk(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
+ImVec4 Karistir(const ImVec4& a, const ImVec4& b, float t) {
+    return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t);
+}
+
+ImU32 Renk(const ImVec4& v, float alfa = -1.0f) {
+    ImVec4 c = v;
+    if (alfa >= 0.0f) c.w = alfa;
+    return ImGui::ColorConvertFloat4ToU32(c);
+}
+
+COLORREF RefRenk(const ImVec4& v) {
+    return RGB((int)(v.x * 255.0f + 0.5f), (int)(v.y * 255.0f + 0.5f), (int)(v.z * 255.0f + 0.5f));
+}
+
+struct Tema {
+    bool koyu = false;
+    ImVec4 arka, kart, kenar, yazi, soluk, silik, vurgu, yesil, turuncu, domates, cubukArka;
+};
+Tema gTema;
+
+// Windows'un acik/koyu temasina ve vurgu rengine uyar
+Tema TemaOlustur() {
+    Tema t;
+    t.koyu = util::KoyuTema();
+    COLORREF v = util::VurguRengi();
+    ImVec4 vurgu = Hex(((uint32_t)GetRValue(v) << 16) | ((uint32_t)GetGValue(v) << 8) | GetBValue(v));
+    if (t.koyu) {
+        t.arka = Hex(0x17181C);
+        t.kart = Hex(0x202227);
+        t.kenar = Hex(0x2E3138);
+        t.yazi = Hex(0xE8EAED);
+        t.soluk = Hex(0x9AA0AA);
+        t.silik = Hex(0x6B717C);
+        t.vurgu = Karistir(vurgu, ImVec4(1, 1, 1, 1), 0.25f);
+        t.yesil = Hex(0x3CC47A);
+        t.turuncu = Hex(0xF2A03D);
+        t.domates = Hex(0xF06A52);
+        t.cubukArka = Hex(0x2A2D34);
+    } else {
+        t.arka = Hex(0xF4F5F7);
+        t.kart = Hex(0xFFFFFF);
+        t.kenar = Hex(0xE3E6EB);
+        t.yazi = Hex(0x1A1C20);
+        t.soluk = Hex(0x646B76);
+        t.silik = Hex(0x9AA1AC);
+        t.vurgu = vurgu;
+        t.yesil = Hex(0x1F9D55);
+        t.turuncu = Hex(0xE07B0A);
+        t.domates = Hex(0xE5533D);
+        t.cubukArka = Hex(0xEEF1F5);
+    }
+    return t;
+}
+
+// ------------------------------------------------------------------ Metin yardimcilari
+
+std::string U8(const std::wstring& w) { return util::Daralt(w); }
+
+void Yazi(const std::string& s) { ImGui::TextUnformatted(s.c_str()); }
+
+void RenkliYazi(const ImVec4& renk, const std::string& s) { ImGui::TextColored(renk, "%s", s.c_str()); }
+
+// Tablo hucresinde saga yasli metin
+void SagaYasli(const std::string& s, const ImVec4& renk) {
+    float w = ImGui::CalcTextSize(s.c_str()).x;
+    float bosluk = ImGui::GetContentRegionAvail().x - w;
+    if (bosluk > 0) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + bosluk);
+    RenkliYazi(renk, s);
+}
+
+std::string SaatDk(int dk) { return std::format("{}:{:02}", dk / 60, dk % 60); }
+
+const char* AY_ADLARI[] = {"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"};
 
 }  // namespace
+
+// ============================================================== Pencere yasam dongusu
 
 void IstatistikPenceresi::Ayarla(HINSTANCE inst, HICON ikon, Baglanti b) {
     inst_ = inst;
@@ -119,14 +202,25 @@ void IstatistikPenceresi::Ac() {
         kayitli = true;
     }
 
+    gTema = TemaOlustur();
     olcek_ = GetDpiForSystem() / 96.0f;
-    int gen = (int)(580 * olcek_), yuk = (int)(660 * olcek_);
+    int gen = (int)(600 * olcek_), yuk = (int)(820 * olcek_);
     RECT is{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &is, 0);
+    yuk = std::min(yuk, (int)(is.bottom - is.top) - (int)(20 * olcek_));
     hwnd_ = CreateWindowExW(0, SINIF, L"Çalışma İstatistikleri", WS_OVERLAPPEDWINDOW,
                             is.left + (is.right - is.left - gen) / 2, is.top + (is.bottom - is.top - yuk) / 2, gen,
                             yuk, nullptr, nullptr, inst_, this);
     if (!hwnd_) return;
+
+    // Baslik cubugu pencereyle ayni renkte olsun (Windows 11)
+    BOOL koyu = gTema.koyu ? TRUE : FALSE;
+    DwmSetWindowAttribute(hwnd_, DWMWA_USE_IMMERSIVE_DARK_MODE, &koyu, sizeof(koyu));
+    COLORREF baslikRengi = RefRenk(gTema.arka), yaziRengi = RefRenk(gTema.yazi), kenarRengi = RefRenk(gTema.kenar);
+    DwmSetWindowAttribute(hwnd_, DWMWA_CAPTION_COLOR, &baslikRengi, sizeof(baslikRengi));
+    DwmSetWindowAttribute(hwnd_, DWMWA_TEXT_COLOR, &yaziRengi, sizeof(yaziRengi));
+    DwmSetWindowAttribute(hwnd_, DWMWA_BORDER_COLOR, &kenarRengi, sizeof(kenarRengi));
+
     if (!CihazOlustur(hwnd_)) {
         CihazBirak();
         DestroyWindow(hwnd_);
@@ -160,7 +254,7 @@ void IstatistikPenceresi::Kapat() {
     CihazBirak();
     HWND h = hwnd_;
     hwnd_ = nullptr;
-    kalin_ = nullptr;
+    govde_ = baslik_ = orta_ = buyuk_ = etiket_ = nullptr;
     DestroyWindow(h);
     SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);   // pencere icin kullanilan bellegi birak
 }
@@ -188,7 +282,7 @@ void IstatistikPenceresi::Kare() {
     Ciz();
     ImGui::Render();
 
-    const float temizle[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    const float temizle[4] = {gTema.arka.x, gTema.arka.y, gTema.arka.z, 1.0f};
     gBaglam->OMSetRenderTargets(1, &gHedef, nullptr);
     gBaglam->ClearRenderTargetView(gHedef, temizle);
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -213,8 +307,8 @@ LRESULT CALLBACK IstatistikPenceresi::PencereIslevi(HWND h, UINT m, WPARAM w, LP
         case WM_GETMINMAXINFO: {
             auto* mm = reinterpret_cast<MINMAXINFO*>(l);
             float o = self ? self->olcek_ : 1.0f;
-            mm->ptMinTrackSize.x = (LONG)(470 * o);
-            mm->ptMinTrackSize.y = (LONG)(500 * o);
+            mm->ptMinTrackSize.x = (LONG)(520 * o);
+            mm->ptMinTrackSize.y = (LONG)(600 * o);
             return 0;
         }
         case WM_SYSCOMMAND:
@@ -227,30 +321,52 @@ LRESULT CALLBACK IstatistikPenceresi::PencereIslevi(HWND h, UINT m, WPARAM w, LP
     return DefWindowProcW(h, m, w, l);
 }
 
+// ============================================================== Stil ve fontlar
+
 void IstatistikPenceresi::Stil() {
-    ImGui::StyleColorsLight();
+    const Tema& T = gTema;
+    if (T.koyu)
+        ImGui::StyleColorsDark();
+    else
+        ImGui::StyleColorsLight();
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowPadding = ImVec2(20, 18);
+    s.WindowPadding = ImVec2(22, 20);
     s.FramePadding = ImVec2(12, 6);
-    s.ItemSpacing = ImVec2(8, 7);
-    s.CellPadding = ImVec2(8, 5);
-    s.FrameRounding = 6;
+    s.ItemSpacing = ImVec2(10, 10);
+    s.ItemInnerSpacing = ImVec2(6, 6);
+    s.CellPadding = ImVec2(6, 7);
+    s.WindowRounding = 0;
+    s.ChildRounding = 10;
+    s.FrameRounding = 7;
+    s.PopupRounding = 8;
     s.GrabRounding = 6;
     s.ScrollbarRounding = 6;
-    s.ScrollbarSize = 12;
+    s.ScrollbarSize = 10;
     s.WindowBorderSize = 0;
+    s.ChildBorderSize = 1;
+    s.PopupBorderSize = 1;
     s.FrameBorderSize = 0;
+
     ImVec4* c = s.Colors;
-    c[ImGuiCol_WindowBg] = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
-    c[ImGuiCol_Text] = ImVec4(0.10f, 0.10f, 0.12f, 1.00f);
-    c[ImGuiCol_Button] = ImVec4(0.93f, 0.94f, 0.96f, 1.00f);
-    c[ImGuiCol_ButtonHovered] = ImVec4(0.86f, 0.89f, 0.94f, 1.00f);
-    c[ImGuiCol_ButtonActive] = ImVec4(0.78f, 0.83f, 0.91f, 1.00f);
-    c[ImGuiCol_TableHeaderBg] = ImVec4(0.95f, 0.96f, 0.97f, 1.00f);
-    c[ImGuiCol_TableRowBgAlt] = ImVec4(0.975f, 0.98f, 0.985f, 1.00f);
-    c[ImGuiCol_TableBorderLight] = ImVec4(0.90f, 0.91f, 0.93f, 1.00f);
-    c[ImGuiCol_TableBorderStrong] = ImVec4(0.88f, 0.89f, 0.91f, 1.00f);
-    c[ImGuiCol_PopupBg] = ImVec4(1.00f, 1.00f, 1.00f, 0.98f);
+    c[ImGuiCol_WindowBg] = T.arka;
+    c[ImGuiCol_ChildBg] = T.kart;
+    c[ImGuiCol_PopupBg] = T.kart;
+    c[ImGuiCol_Border] = T.kenar;
+    c[ImGuiCol_Text] = T.yazi;
+    c[ImGuiCol_TextDisabled] = T.silik;
+    c[ImGuiCol_Button] = T.kart;
+    c[ImGuiCol_ButtonHovered] = Karistir(T.kart, T.vurgu, 0.10f);
+    c[ImGuiCol_ButtonActive] = Karistir(T.kart, T.vurgu, 0.20f);
+    c[ImGuiCol_TableHeaderBg] = T.kart;
+    c[ImGuiCol_TableBorderLight] = T.kenar;
+    c[ImGuiCol_TableBorderStrong] = T.kenar;
+    c[ImGuiCol_TableRowBg] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_TableRowBgAlt] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_ScrollbarBg] = ImVec4(0, 0, 0, 0);
+    c[ImGuiCol_ScrollbarGrab] = T.kenar;
+    c[ImGuiCol_ScrollbarGrabHovered] = Karistir(T.kenar, T.soluk, 0.3f);
+    c[ImGuiCol_ScrollbarGrabActive] = Karistir(T.kenar, T.soluk, 0.5f);
+    c[ImGuiCol_NavHighlight] = T.vurgu;
     s.ScaleAllSizes(olcek_);
 }
 
@@ -264,36 +380,106 @@ void IstatistikPenceresi::Fontlar() {
         klasor = util::Daralt(yol);
         CoTaskMemFree(yol);
     }
-    float boy = std::round(16.0f * olcek_);
-    std::string normalYol = klasor + "\\segoeui.ttf";
-    std::string kalinYol = klasor + "\\segoeuib.ttf";
-    ImFont* normal = nullptr;
-    if (!klasor.empty() && util::DosyaVar(util::Genislet(normalYol)))
-        normal = io.Fonts->AddFontFromFileTTF(normalYol.c_str(), boy, nullptr, araliklar);
-    if (!normal) {
+    auto yukle = [&](const char* dosya, float boy) -> ImFont* {
+        std::string tam = klasor + "\\" + dosya;
+        if (klasor.empty() || !util::DosyaVar(util::Genislet(tam))) return nullptr;
+        ImFontConfig cfg;
+        cfg.OversampleH = 2;
+        return io.Fonts->AddFontFromFileTTF(tam.c_str(), std::round(boy * olcek_), &cfg, araliklar);
+    };
+    govde_ = yukle("segoeui.ttf", 15.5f);   // ilk eklenen font varsayilan olur
+    if (!govde_) {
         ImFontConfig cfg;
         cfg.SizePixels = std::round(13.0f * olcek_);
-        io.Fonts->AddFontDefault(&cfg);
+        govde_ = io.Fonts->AddFontDefault(&cfg);
     }
-    kalin_ = nullptr;
-    if (!klasor.empty() && util::DosyaVar(util::Genislet(kalinYol)))
-        kalin_ = io.Fonts->AddFontFromFileTTF(kalinYol.c_str(), std::round(boy * 1.3f), nullptr, araliklar);
-    if (!kalin_) kalin_ = io.Fonts->Fonts[0];
+    baslik_ = yukle("seguisb.ttf", 15.5f);
+    orta_ = yukle("seguisb.ttf", 24.0f);
+    buyuk_ = yukle("seguisb.ttf", 40.0f);
+    etiket_ = yukle("segoeui.ttf", 12.5f);
+    if (!baslik_) baslik_ = govde_;
+    if (!orta_) orta_ = govde_;
+    if (!buyuk_) buyuk_ = govde_;
+    if (!etiket_) etiket_ = govde_;
 }
 
+// ============================================================== Ciz() yardimcilari
+
+bool IstatistikPenceresi::KartBasla(const char* id, float genislik, float yukseklik) {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18 * olcek_, 16 * olcek_));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8 * olcek_, 6 * olcek_));
+    ImGuiChildFlags f = ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding;
+    if (yukseklik <= 0.0f) f |= ImGuiChildFlags_AutoResizeY;
+    return ImGui::BeginChild(id, ImVec2(genislik, yukseklik), f, ImGuiWindowFlags_NoScrollbar);
+}
+
+void IstatistikPenceresi::KartBitir() {
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+}
+
+void IstatistikPenceresi::Etiket(const char* yazi) {
+    ImGui::PushFont(etiket_);
+    RenkliYazi(gTema.soluk, yazi);
+    ImGui::PopFont();
+}
+
+// Renkli, yuvarlak kenarli durum etiketi:  ● Calisiyorsun
+void IstatistikPenceresi::Hap(const std::string& yazi, const ImVec4& renk) {
+    float o = olcek_;
+    ImGui::PushFont(baslik_);
+    ImVec2 ts = ImGui::CalcTextSize(yazi.c_str());
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    float padX = 10 * o, padY = 4 * o, nokta = 3.5f * o, ara = 7 * o;
+    ImVec2 boyut(padX * 2 + nokta * 2 + ara + ts.x, padY * 2 + ts.y);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, p + boyut, Renk(renk, gTema.koyu ? 0.18f : 0.12f), boyut.y / 2);
+    dl->AddCircleFilled(ImVec2(p.x + padX + nokta, p.y + boyut.y / 2), nokta, Renk(renk));
+    dl->AddText(ImVec2(p.x + padX + nokta * 2 + ara, p.y + padY), Renk(renk), yazi.c_str());
+    ImGui::Dummy(boyut);
+    ImGui::PopFont();
+}
+
+void IstatistikPenceresi::IlerlemeCubugu(float oran, const ImVec4& renk) {
+    float h = 8 * olcek_;
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    float w = ImGui::GetContentRegionAvail().x;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), Renk(gTema.cubukArka), h / 2);
+    oran = std::clamp(oran, 0.0f, 1.0f);
+    if (oran > 0.0f) dl->AddRectFilled(p, ImVec2(p.x + std::max(h, w * oran), p.y + h), Renk(renk), h / 2);
+    ImGui::Dummy(ImVec2(w, h));
+}
+
+bool IstatistikPenceresi::SadeDugme(const char* yazi) {
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_Border, gTema.kenar);
+    bool basildi = ImGui::Button(yazi);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    return basildi;
+}
+
+// ============================================================== Ana cizim
+
 void IstatistikPenceresi::Ciz() {
+    const Tema& T = gTema;
+    const float o = olcek_;
     ImGuiIO& io = ImGui::GetIO();
     if (ImGui::IsKeyPressed(ImGuiKey_Escape)) kapat_ = true;
 
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::Begin("##ana", nullptr,
-                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
                      ImGuiWindowFlags_NoBringToFrontOnFocus);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
 
-    // Veriler: gunluk + acik oturum
+    // ---------------- Veriler: gunluk + acik oturum
     SYSTEMTIME simdi = util::YerelSimdi();
     std::wstring bugun = util::TarihMetni(simdi);
+    std::wstring dun = util::TarihMetni(util::GunEkle(simdi, -1));
     std::map<std::wstring, GunVerisi> veri = veri_;
     CanliDurum c = b_.canli();
     if (c.aktif) {
@@ -306,22 +492,15 @@ void IstatistikPenceresi::Ciz() {
     GunVerisi bg;
     if (auto it = veri.find(bugun); it != veri.end()) bg = it->second;
 
-    // Ozet
-    ImGui::PushFont(kalin_);
-    Yazi(std::format(L"Bugün: {}  ·  {} pomodoro", util::SureMetni(bg.dk), bg.pomo));
-    ImGui::PopFont();
-    if (c.aktif) {
-        ImVec4 renk = c.molada ? ImVec4(0.85f, 0.50f, 0.10f, 1.0f) : ImVec4(0.18f, 0.62f, 0.31f, 1.0f);
-        std::wstring d = c.molada ? std::format(L"● {} · {} dk", c.uzunMola ? L"Uzun molada" : L"Molada", c.moladaGecenDk)
-                                  : std::format(L"● Çalışıyorsun · bu oturum {}", util::SureMetni(c.calismaDk));
-        std::string s = util::Daralt(d);
-        ImGui::TextColored(renk, "%s", s.c_str());
-    }
-
     std::wstring pazartesi = util::BuHaftaninPazartesisi();
-    int hafta = 0;
-    for (auto& [tarih, g] : veri)
-        if (tarih >= pazartesi && tarih <= bugun) hafta += g.dk;
+    int hafta = 0, haftaGun = 0, haftaPomo = 0;
+    for (auto& [tarih, g] : veri) {
+        if (tarih >= pazartesi && tarih <= bugun) {
+            hafta += g.dk;
+            haftaPomo += g.pomo;
+            if (g.dk > 0) haftaGun++;
+        }
+    }
 
     const int N = 14;
     struct Gun {
@@ -339,102 +518,260 @@ void IstatistikPenceresi::Ciz() {
         enCok = std::max(enCok, gn.g.dk);
         gunler.push_back(gn);
     }
+    int ortalama = calisilan ? (int)std::lround((double)top14 / calisilan) : 0;
 
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.38f, 0.40f, 0.44f, 1.0f));
-    Yazi(L"Bu hafta: " + util::SureMetni(hafta));
-    std::wstring s14 = L"Son 14 gün: " + util::SureMetni(top14);
-    if (calisilan)
-        s14 += L"  ·  çalıştığın günlerde ortalama " + util::SureMetni((int)std::lround((double)top14 / calisilan));
-    Yazi(s14);
-    ImGui::PopStyleColor();
-    ImGui::Dummy(ImVec2(0, 6 * olcek_));
+    const float genislik = ImGui::GetContentRegionAvail().x;
+    const float sutunAra = ImGui::GetStyle().ItemSpacing.x;
 
-    // Son 14 gunun cubuk grafigi
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImVec2 p0 = ImGui::GetCursorScreenPos();
-    float genislik = ImGui::GetContentRegionAvail().x;
-    float ara = 6 * olcek_;
-    float barW = (genislik - ara * (N - 1)) / N;
-    float barH = 130 * olcek_;
-    float satirY = ImGui::GetTextLineHeight();
-    float ustY = p0.y + satirY + 4 * olcek_;
-    float yuvarlak = 4 * olcek_;
-    int uzerinde = -1;
-    for (int i = 0; i < N; i++) {
-        const Gun& gn = gunler[i];
-        float x = p0.x + i * (barW + ara);
-        bool bugunMu = (i == N - 1);
-        dl->AddRectFilled(ImVec2(x, ustY), ImVec2(x + barW, ustY + barH), Renk(238, 241, 245), yuvarlak);
-        if (gn.g.dk > 0) {
-            float h = std::max(2.0f, barH * std::min(1.0f, (float)gn.g.dk / enCok));
-            dl->AddRectFilled(ImVec2(x, ustY + barH - h), ImVec2(x + barW, ustY + barH),
-                              bugunMu ? Renk(46, 158, 79) : Renk(74, 134, 197), yuvarlak);
-            std::string deger = std::format("{}:{:02}", gn.g.dk / 60, gn.g.dk % 60);
-            ImVec2 ts = ImGui::CalcTextSize(deger.c_str());
-            dl->AddText(ImVec2(x + (barW - ts.x) / 2, ustY + barH - h - ts.y - 2 * olcek_),
-                        bugunMu ? Renk(30, 123, 52) : Renk(70, 70, 70), deger.c_str());
+    // ---------------- Bugun
+    Etiket("BUGÜN");
+    ImVec2 heroP = ImGui::GetCursorScreenPos();
+    ImGui::PushFont(buyuk_);
+    Yazi(U8(util::SureMetni(bg.dk)));
+    ImGui::PopFont();
+    float heroH = ImGui::GetItemRectSize().y;
+    {
+        // Sag tarafta tamamlanan pomodorolar: ● ● ● ...
+        float sag = heroP.x + genislik;
+        float r = 5.5f * o, ara = 15.0f * o;
+        float y = heroP.y + heroH * 0.42f;
+        int gosterilen = std::min(bg.pomo, 12);
+        for (int i = 0; i < gosterilen; i++)
+            dl->AddCircleFilled(ImVec2(sag - r - i * ara, y), r, Renk(T.domates));
+        if (bg.pomo > 12) {
+            std::string fazla = std::format("+{}", bg.pomo - 12);
+            ImVec2 ts = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, fazla.c_str());
+            dl->AddText(etiket_, etiket_->FontSize, ImVec2(sag - gosterilen * ara - ts.x - 4 * o, y - ts.y / 2),
+                        Renk(T.soluk), fazla.c_str());
         }
-        std::string ad = util::Daralt(util::GunKisaAdi(gn.st.wDayOfWeek));
-        std::string no = std::to_string(gn.st.wDay);
-        ImVec2 ta = ImGui::CalcTextSize(ad.c_str());
-        ImVec2 tn = ImGui::CalcTextSize(no.c_str());
-        ImU32 yr = bugunMu ? Renk(30, 123, 52) : Renk(95, 95, 95);
-        dl->AddText(ImVec2(x + (barW - ta.x) / 2, ustY + barH + 4 * olcek_), yr, ad.c_str());
-        dl->AddText(ImVec2(x + (barW - tn.x) / 2, ustY + barH + 4 * olcek_ + satirY), yr, no.c_str());
+        std::string alt = bg.pomo > 0 ? std::format("{} pomodoro", bg.pomo) : "henüz pomodoro yok";
+        ImVec2 ts = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, alt.c_str());
+        float altY = bg.pomo > 0 ? y + r + 6 * o : y - ts.y / 2;
+        dl->AddText(etiket_, etiket_->FontSize, ImVec2(sag - ts.x, altY), Renk(T.soluk), alt.c_str());
+    }
+    ImGui::Dummy(ImVec2(0, 2 * o));
+
+    // ---------------- Acik oturum
+    if (c.aktif) {
+        KartBasla("##oturum", genislik);
+        float sagKenar = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+        ImVec4 renk = c.molada ? T.turuncu : T.yesil;
+        Hap(c.molada ? (c.uzunMola ? "Uzun molada" : "Molada") : "Çalışıyorsun", renk);
+        {
+            std::string s = "bu oturum " + U8(util::SureMetni(c.calismaDk));
+            ImVec2 ts = ImGui::CalcTextSize(s.c_str());
+            ImVec2 hp = ImGui::GetItemRectMin(), hs = ImGui::GetItemRectSize();
+            dl = ImGui::GetWindowDrawList();
+            dl->AddText(ImVec2(sagKenar - ts.x, hp.y + (hs.y - ts.y) / 2), Renk(T.soluk), s.c_str());
+        }
+        int hedefDk = c.molada ? c.molaHedefDk : c.pomodoroHedefDk;
+        if (hedefDk > 0) {
+            int gecenSn = c.molada ? c.moladaGecenSn : c.kesintisizSn;
+            int gecenDk = gecenSn / 60;
+            bool doldu = gecenDk >= hedefDk;
+            std::string sol = c.molada ? (c.uzunMola ? "Uzun mola" : "Mola")
+                                       : std::format("{}. pomodoro", c.siradakiPomodoro);
+            if (doldu) sol += c.molada ? " · dönmeye hazırsın" : " · mola zamanı";
+            std::string sagYazi = std::format("{} / {} dk", gecenDk, hedefDk);
+            ImGui::Dummy(ImVec2(0, 2 * o));
+            ImVec2 p = ImGui::GetCursorScreenPos();
+            RenkliYazi(T.yazi, sol);
+            ImVec2 ts = ImGui::CalcTextSize(sagYazi.c_str());
+            dl->AddText(ImVec2(sagKenar - ts.x, p.y), Renk(T.soluk), sagYazi.c_str());
+            IlerlemeCubugu(hedefDk > 0 ? gecenSn / (hedefDk * 60.0f) : 0.0f,
+                           (!c.molada && doldu) ? T.turuncu : renk);
+        }
+        KartBitir();
+    }
+
+    // ---------------- Bu hafta / gunluk ortalama
+    {
+        float kartW = (genislik - sutunAra) / 2;
+        KartBasla("##hafta", kartW);
+        Etiket("BU HAFTA");
+        ImGui::PushFont(orta_);
+        Yazi(U8(util::SureMetni(hafta)));
+        ImGui::PopFont();
+        ImGui::PushFont(etiket_);
+        RenkliYazi(T.soluk, haftaGun ? std::format("{} gün · {} pomodoro", haftaGun, haftaPomo) : "bu hafta henüz yok");
+        ImGui::PopFont();
+        KartBitir();
+
+        ImGui::SameLine();
+        KartBasla("##ortalama", kartW);
+        Etiket("GÜNLÜK ORTALAMA");
+        ImGui::PushFont(orta_);
+        Yazi(calisilan ? U8(util::SureMetni(ortalama)) : "—");
+        ImGui::PopFont();
+        ImGui::PushFont(etiket_);
+        RenkliYazi(T.soluk, "son 14 günde çalıştığın günler");
+        ImGui::PopFont();
+        KartBitir();
+    }
+
+    // ---------------- Son 14 gun grafigi
+    KartBasla("##grafik", genislik);
+    {
+        dl = ImGui::GetWindowDrawList();
+        float icGen = ImGui::GetContentRegionAvail().x;
+        ImVec2 bp = ImGui::GetCursorScreenPos();
+        ImGui::PushFont(baslik_);
+        Yazi("Son 14 gün");
+        ImGui::PopFont();
+        if (calisilan) {
+            std::string s = "ort. " + SaatDk(ortalama);
+            ImGui::PushFont(etiket_);
+            ImVec2 ts = ImGui::CalcTextSize(s.c_str());
+            ImGui::PopFont();
+            float baslikH = ImGui::GetItemRectSize().y;
+            dl->AddText(etiket_, etiket_->FontSize, ImVec2(bp.x + icGen - ts.x, bp.y + (baslikH - ts.y) / 2),
+                        Renk(T.soluk), s.c_str());
+        }
+        ImGui::Dummy(ImVec2(0, 4 * o));
+
+        ImVec2 p0 = ImGui::GetCursorScreenPos();
+        float ara = 7 * o;
+        float barW = (icGen - ara * (N - 1)) / N;
+        float barH = 120 * o;
+        float etiketH = etiket_->FontSize;
+        float ustY = p0.y + etiketH + 6 * o;
+        float yuvarlak = std::min(6 * o, barW / 2);
         ImVec2 fare = io.MousePos;
-        if (fare.x >= x && fare.x < x + barW && fare.y >= ustY && fare.y < ustY + barH) uzerinde = i;
-    }
-    ImGui::Dummy(ImVec2(genislik, (ustY - p0.y) + barH + 4 * olcek_ + 2 * satirY + 6 * olcek_));
-    if (uzerinde >= 0) {
-        const Gun& gn = gunler[uzerinde];
-        ImGui::BeginTooltip();
-        Yazi(std::format(L"{:02}.{:02}.{} {}", gn.st.wDay, gn.st.wMonth, gn.st.wYear, util::GunKisaAdi(gn.st.wDayOfWeek)));
-        Yazi(L"Çalışma: " + util::SureMetni(gn.g.dk));
-        Yazi(std::format(L"Pomodoro: {}   Mola: {}", gn.g.pomo, util::SureMetni(gn.g.mola)));
-        ImGui::EndTooltip();
-    }
+        int uzerinde = -1;
 
-    // Gun gun tablo (yeniden eskiye)
-    float altYuk = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y;
-    float tabloYuk = std::max(120 * olcek_, ImGui::GetContentRegionAvail().y - altYuk);
-    ImGuiTableFlags tf = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersInnerH |
-                         ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
-    if (ImGui::BeginTable("gunler", 6, tf, ImVec2(0, tabloYuk))) {
-        ImGui::TableSetupScrollFreeze(0, 1);
-        ImGui::TableSetupColumn("Tarih", 0, 1.25f);
-        ImGui::TableSetupColumn("Gün", 0, 0.6f);
-        ImGui::TableSetupColumn("Çalışma", 0, 1.2f);
-        ImGui::TableSetupColumn("Pomodoro", 0, 0.9f);
-        ImGui::TableSetupColumn("Mola", 0, 0.9f);
-        ImGui::TableSetupColumn("Kaçma", 0, 0.7f);
-        ImGui::TableHeadersRow();
-        for (auto it = veri.rbegin(); it != veri.rend(); ++it) {
-            const GunVerisi& g = it->second;
-            if (g.dk == 0 && g.pomo == 0) continue;
-            SYSTEMTIME st{};
-            bool gecerli = util::TarihCoz(it->first, st);
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            Yazi(gecerli ? std::format(L"{:02}.{:02}.{}", st.wDay, st.wMonth, st.wYear) : it->first);
-            ImGui::TableNextColumn();
-            Yazi(gecerli ? std::wstring(util::GunKisaAdi(st.wDayOfWeek)) : std::wstring());
-            ImGui::TableNextColumn();
-            Yazi(util::SureMetni(g.dk));
-            ImGui::TableNextColumn();
-            Yazi(std::to_wstring(g.pomo));
-            ImGui::TableNextColumn();
-            Yazi(util::SureMetni(g.mola));
-            ImGui::TableNextColumn();
-            Yazi(std::to_wstring(g.kacma));
+        for (int i = 0; i < N; i++) {
+            const Gun& gn = gunler[i];
+            float x = p0.x + i * (barW + ara);
+            bool bugunMu = (i == N - 1);
+            bool hover = fare.x >= x && fare.x < x + barW && fare.y >= p0.y && fare.y < ustY + barH + 2 * etiketH;
+            if (hover) uzerinde = i;
+            dl->AddRectFilled(ImVec2(x, ustY), ImVec2(x + barW, ustY + barH), Renk(T.cubukArka), yuvarlak);
+            if (gn.g.dk > 0) {
+                float h = std::max(yuvarlak * 2, barH * std::min(1.0f, (float)gn.g.dk / enCok));
+                ImVec4 r = bugunMu ? T.yesil : T.vurgu;
+                if (hover) r = Karistir(r, T.koyu ? ImVec4(1, 1, 1, 1) : ImVec4(0, 0, 0, 1), 0.15f);
+                dl->AddRectFilled(ImVec2(x, ustY + barH - h), ImVec2(x + barW, ustY + barH), Renk(r), yuvarlak);
+                std::string deger = SaatDk(gn.g.dk);
+                ImVec2 ts = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, deger.c_str());
+                dl->AddText(etiket_, etiket_->FontSize, ImVec2(x + (barW - ts.x) / 2, ustY + barH - h - ts.y - 3 * o),
+                            Renk(bugunMu ? T.yesil : T.soluk), deger.c_str());
+            }
+            std::string ad = U8(util::GunKisaAdi(gn.st.wDayOfWeek));
+            std::string no = std::to_string(gn.st.wDay);
+            ImU32 yr = Renk(bugunMu ? T.yesil : (hover ? T.yazi : T.silik));
+            ImVec2 ta = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, ad.c_str());
+            ImVec2 tn = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, no.c_str());
+            dl->AddText(etiket_, etiket_->FontSize, ImVec2(x + (barW - ta.x) / 2, ustY + barH + 6 * o), yr, ad.c_str());
+            dl->AddText(etiket_, etiket_->FontSize, ImVec2(x + (barW - tn.x) / 2, ustY + barH + 6 * o + etiketH), yr,
+                        no.c_str());
         }
-        ImGui::EndTable();
-    }
 
-    if (ImGui::Button("Yenile")) veri_ = b_.veri();
+        // Ortalama cizgisi (kesik)
+        if (calisilan) {
+            float y = std::round(ustY + barH - barH * std::min(1.0f, (float)ortalama / enCok)) + 0.5f;
+            float x0 = p0.x, x1 = p0.x + icGen, parca = 5 * o, bosluk = 4 * o;
+            for (float x = x0; x < x1; x += parca + bosluk)
+                dl->AddLine(ImVec2(x, y), ImVec2(std::min(x + parca, x1), y), Renk(T.soluk, 0.55f), 1.0f * o);
+        }
+        ImGui::Dummy(ImVec2(icGen, (ustY - p0.y) + barH + 6 * o + 2 * etiketH));
+
+        if (uzerinde >= 0) {
+            const Gun& gn = gunler[uzerinde];
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12 * o, 10 * o));
+            ImGui::BeginTooltip();
+            ImGui::PushFont(baslik_);
+            Yazi(std::format("{} {} · {}", gn.st.wDay, AY_ADLARI[(gn.st.wMonth + 11) % 12],
+                             U8(util::GunKisaAdi(gn.st.wDayOfWeek))));
+            ImGui::PopFont();
+            Yazi(U8(util::SureMetni(gn.g.dk)) + " çalışma");
+            RenkliYazi(T.soluk, std::format("{} pomodoro · {} mola", gn.g.pomo, U8(util::SureMetni(gn.g.mola))));
+            ImGui::EndTooltip();
+            ImGui::PopStyleVar();
+        }
+    }
+    KartBitir();
+
+    // ---------------- Gun gun liste
+    float altH = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;
+    float tabloKartH = std::max(170 * o, ImGui::GetContentRegionAvail().y - altH);
+    KartBasla("##tablo", genislik, tabloKartH);
+    {
+        ImGui::PushFont(baslik_);
+        Yazi("Günler");
+        ImGui::PopFont();
+        ImGuiTableFlags tf = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
+        if (ImGui::BeginTable("gunler", 5, tf, ImVec2(0, ImGui::GetContentRegionAvail().y))) {
+            ImGui::TableSetupScrollFreeze(0, 1);
+            ImGui::TableSetupColumn("Tarih", 0, 1.6f);
+            ImGui::TableSetupColumn("Çalışma", 0, 1.2f);
+            ImGui::TableSetupColumn("Pomodoro", 0, 0.9f);
+            ImGui::TableSetupColumn("Mola", 0, 0.9f);
+            ImGui::TableSetupColumn("Kaçma", 0, 0.7f);
+
+            // Baslik satiri (sayilar saga yasli)
+            ImGui::PushFont(etiket_);
+            ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+            const char* basliklar[] = {"TARİH", "ÇALIŞMA", "POMODORO", "MOLA", "KAÇMA"};
+            for (int i = 0; i < 5; i++) {
+                ImGui::TableSetColumnIndex(i);
+                if (i == 0)
+                    RenkliYazi(T.silik, basliklar[i]);
+                else
+                    SagaYasli(basliklar[i], T.silik);
+            }
+            ImGui::PopFont();
+
+            for (auto it = veri.rbegin(); it != veri.rend(); ++it) {
+                const GunVerisi& g = it->second;
+                if (g.dk == 0 && g.pomo == 0) continue;
+                SYSTEMTIME st{};
+                bool gecerli = util::TarihCoz(it->first, st);
+                bool bugunMu = it->first == bugun;
+                std::string tarih;
+                if (bugunMu)
+                    tarih = "Bugün";
+                else if (it->first == dun)
+                    tarih = "Dün";
+                else if (gecerli)
+                    tarih = std::format("{} {} · {}", st.wDay, AY_ADLARI[(st.wMonth + 11) % 12],
+                                        U8(util::GunKisaAdi(st.wDayOfWeek)));
+                else
+                    tarih = U8(it->first);
+
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                if (bugunMu) ImGui::PushFont(baslik_);
+                RenkliYazi(bugunMu ? T.yesil : T.yazi, tarih);
+                if (bugunMu) ImGui::PopFont();
+                ImGui::TableSetColumnIndex(1);
+                SagaYasli(U8(util::SureMetni(g.dk)), T.yazi);
+                ImGui::TableSetColumnIndex(2);
+                SagaYasli(g.pomo ? std::to_string(g.pomo) : "—", g.pomo ? T.yazi : T.silik);
+                ImGui::TableSetColumnIndex(3);
+                SagaYasli(g.mola ? U8(util::SureMetni(g.mola)) : "—", g.mola ? T.soluk : T.silik);
+                ImGui::TableSetColumnIndex(4);
+                SagaYasli(g.kacma ? std::to_string(g.kacma) : "—", g.kacma ? T.soluk : T.silik);
+            }
+            ImGui::EndTable();
+        }
+    }
+    KartBitir();
+
+    // ---------------- Alt satir
+    if (SadeDugme("Yenile")) veri_ = b_.veri();
     ImGui::SameLine();
-    if (ImGui::Button("Günlük dosyasını aç")) b_.gunlukAc();
+    if (SadeDugme("Günlüğü aç")) b_.gunlukAc();
     ImGui::SameLine();
-    if (ImGui::Button("Ayarları aç")) b_.ayarlariAc();
+    if (SadeDugme("Ayarlar")) b_.ayarlariAc();
+    {
+        std::string surum = std::string("v") + CALISMA_MODU_SURUM;
+        ImVec2 ts = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, surum.c_str());
+        ImVec2 bmin = ImGui::GetItemRectMin(), bsize = ImGui::GetItemRectSize();
+        float sag = ImGui::GetWindowPos().x + ImGui::GetWindowSize().x - ImGui::GetStyle().WindowPadding.x;
+        ImGui::GetWindowDrawList()->AddText(etiket_, etiket_->FontSize,
+                                            ImVec2(sag - ts.x, bmin.y + (bsize.y - ts.y) / 2), Renk(T.silik),
+                                            surum.c_str());
+    }
 
     ImGui::End();
 }
