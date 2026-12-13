@@ -15,7 +15,7 @@ Windows için küçük bir odaklanma aracı: pomodoro, mola hatırlatmaları, di
 - **Soft-block:** Çalışırken oyun ya da dikkat dağıtan bir site öne gelirse pencere küçültülür. 60 saniye içinde tekrar açarsan 10 dakika karışmaz. Yasak değil, refleksi bilinçli karara çevirir.
 - **Hareketsizlik:** 30 dakika klavyeye/fareye dokunmazsan dönüşte "bu süre çalışma sayılsın mı?" diye sorar.
 - **Virtual desktop:** Çalışmaya başlayınca Claude'un açık olduğu masaüstüne geçer.
-- **Hızlı not:** Çalışırken aklına başka bir şey gelirse (bir site, bir soru) sekme açmak yerine küçük kutuya yaz. Notlar molada bildirimde önüne gelir, hepsi istatistik penceresinin **Notlar** sekmesinde durur. Dosya: günlüğün yanında `calisma_notlari.txt`.
+- **Hızlı not:** Çalışırken aklına başka bir şey gelirse (bir site, bir soru) sekme açmak yerine küçük kutuya yaz. Notlar molada bildirimde önüne gelir, hepsi istatistik penceresinin **Notlar** sekmesinde durur. Dosya: günlüğün yanında `calisma_notlari.<BILGISAYAR>.txt`.
 - **Ders etiketi:** Ayarlara ders listeni yazarsan `Win + F9` küçük bir seçim kutusu açar: `1`-`9` ders seçer, `0` etiketsiz, `Esc` vazgeçer. Çalışırken tray menüsündeki **Dersi değiştir** ile geçebilirsin; o ana kadarki süre eski dersin kaydı olarak yazılır.
 - **Günlük ve istatistik:** Her oturum bir CSV'ye yazılır. Tray ikonuna tıklayınca istatistik penceresi açılır:
   - **Özet:** bugün, bu hafta, son 14 günün grafiği ve gün gün liste.
@@ -44,7 +44,7 @@ gh release download --repo EfeBeskazalioglu/calisma-modu --pattern CalismaModu.e
 
 Ayarların hepsi exe'nin yanındaki `calisma_modu.ini` dosyasında durur (sayfadaki **INI dosyasını aç** bağlantısı). Elle düzenlersen tray menüsünden **Ayarları yeniden yükle** de. Sayfadan kaydedince dosya açıklamalarıyla birlikte yeniden yazılır, önceki hali `calisma_modu.ini.bak` olarak kalır.
 
-Birden fazla bilgisayarda aynı günlüğü kullanmak için `[Gunluk]` bölümündeki `dosya` ayarını senkronize bir klasöre (Google Drive, OneDrive...) yönlendir.
+Birden fazla bilgisayarda aynı günlüğü kullanmak için `[Gunluk]` bölümündeki `dosya` ayarını senkronize bir klasöre (Google Drive, OneDrive...) yönlendir. Her bilgisayar o dosyanın yanına kendi adıyla ayrı bir dosyaya yazar (`calisma_gunlugu.LAPTOP.csv`, `calisma_gunlugu.MASAUSTU.csv`...), istatistikler hepsini birlikte okur. İki bilgisayar aynı dosyaya yazmadığı için Drive'da çakışma kopyası oluşmaz, kayıt kaybolmaz. Eski sürümlerin yazdığı ortak `calisma_gunlugu.csv` de okunmaya devam eder.
 
 ## Derleme
 
@@ -69,8 +69,8 @@ Denerken gerçek ayar ve günlüğe dokunmamak için ayrı bir ayar dosyası ver
 | `src/derssecici.*` | Çalışmaya başlarken açılan ders seçim kutusu |
 | `src/guncelleme.*` | GitHub'da yeni sürüm denetimi ve indirme (WinHTTP) |
 | `src/masaustu.*` | Virtual desktop, masaüstü ikonları, pencere ve süreç yardımcıları |
-| `src/gunluk.*` | CSV günlüğü ve toplamlar |
+| `src/gunluk.*` | CSV günlüğü (bilgisayar başına dosya), toplamlar, kayıt düzeltme |
 | `src/ayarlar.*` | INI ayar dosyası: okuma, açıklamalarıyla yazma, varsayılanlar |
 | `src/bildirim.*` | Sağ altta beliren bildirim penceresi |
 | `src/hizlinot.*` | Hızlı not kutusu (Win32 popup) |
-| `src/notlar.*` | Not dosyası: ekle, listele, sil |
+| `src/notlar.*` | Not dosyaları: ekle, listele, sil |
