@@ -35,7 +35,7 @@ Tray ikonu durumu gösterir: gri halka = kapalı, yeşil = çalışıyor, turunc
 GitHub CLI ile:
 
 ```
-gh release download --repo EfeBeskazalioglu/calisma-modu --pattern CalismaModu.exe
+gh release download --repo EfeBeskazalioglu/FocusMode --pattern CalismaModu.exe
 ```
 
 ## Ayarlar

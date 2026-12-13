@@ -12,7 +12,7 @@
 
 namespace {
 
-const wchar_t* API_ADRESI = L"https://api.github.com/repos/EfeBeskazalioglu/calisma-modu/releases/latest";
+const wchar_t* API_ADRESI = L"https://api.github.com/repos/EfeBeskazalioglu/FocusMode/releases/latest";
 const wchar_t* EXE_ADI = L"CalismaModu.exe";
 constexpr DWORD ILK_BEKLEME_MS = 60 * 1000;
 constexpr DWORD ARALIK_MS = 24 * 60 * 60 * 1000;
