@@ -16,7 +16,8 @@ namespace {
 
 const wchar_t* ANA_SINIF = L"CalismaModuAna";
 const wchar_t* RUN_ANAHTARI = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-const wchar_t* RUN_DEGERI = L"CalismaModu";
+const wchar_t* RUN_DEGERI = L"FocusMode";
+const wchar_t* ESKI_RUN_DEGERI = L"CalismaModu";   // v0.5.0 ve oncesi
 
 constexpr UINT_PTR ZMN_TIK = 1;        // 15 sn: mola onerileri, hareketsizlik, tray
 constexpr UINT_PTR ZMN_KONTROL = 2;    // 1.5 sn: hook'larin kacirdigi bir sey olursa diye yedek kontrol
@@ -118,7 +119,7 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
     wc.hInstance = inst;
     wc.lpszClassName = ANA_SINIF;
     RegisterClassExW(&wc);
-    hwnd_ = CreateWindowExW(0, ANA_SINIF, L"Çalışma Modu", WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr, inst, this);
+    hwnd_ = CreateWindowExW(0, ANA_SINIF, L"FocusMode", WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr, inst, this);
     if (!hwnd_) return false;
     taskbarCreated_ = RegisterWindowMessageW(L"TaskbarCreated");
 
@@ -159,8 +160,9 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
 
     AyarlariYukle(true);
     TrayEkle();
+    if (!ozelAyarYolu_) EskiOtomatikBaslatmayiTasi();   // test kopyalari kayit defterine dokunmasin
     guncelleme_.Baslat(hwnd_, WM_UYGULAMA_GUNCELLEME, ayar_.guncellemeKontrol);
-    if (guncellendi) bildirim_.Goster(L"Çalışma Modu güncellendi: v" + util::Genislet(CALISMA_MODU_SURUM), 6000);
+    if (guncellendi) bildirim_.Goster(L"FocusMode güncellendi: v" + util::Genislet(CALISMA_MODU_SURUM), 6000);
     return true;
 }
 
@@ -387,8 +389,8 @@ void Uygulama::OturumuBaslat(const std::wstring& ders) {
     masaustu::MasaustuneGit(calismaMasaustu_);
     Sleep(300);
     if (!UygulamalariAc()) {
-        std::wstring m = ders_.empty() ? L"Çalışma modu açık. İyi çalışmalar."
-                                       : L"Çalışma modu açık: " + ders_ + L". İyi çalışmalar.";
+        std::wstring m = ders_.empty() ? L"FocusMode açık. İyi çalışmalar."
+                                       : L"FocusMode açık: " + ders_ + L". İyi çalışmalar.";
         if (bugunOnceki_ > 0) m += L"\nBugün şimdiye kadar: " + util::SureMetni(bugunOnceki_);
         bildirim_.Goster(m);
     }
@@ -442,7 +444,7 @@ void Uygulama::CalismaBitir() {
     masaustu::WinTuslariBirakilsin();
     if (!aktif_) {
         Gunluk::Toplam t = gunluk_.Toplamlar();
-        bildirim_.Goster(std::format(L"Çalışma modu kapalı.\nBugün: {} · {} pomodoro\nBu hafta: {}",
+        bildirim_.Goster(std::format(L"FocusMode kapalı.\nBugün: {} · {} pomodoro\nBu hafta: {}",
                                      util::SureMetni(t.bugun), t.pomodoro, util::SureMetni(t.hafta)),
                          6000);
         return;
@@ -595,7 +597,7 @@ void Uygulama::HareketsizlikSor(int64_t donus) {
     int cevap = MesajKutusu(std::format(L"{} boyunca bilgisayara dokunmadın.\n\nBu süre çalışma sayılsın mı?\n"
                                         L"(Ders videosu izliyorsan Evet de.)",
                                         util::SureMetni((int)(sure / 60000))),
-                            L"Çalışma modu", MB_YESNO | MB_ICONQUESTION, 300000);
+                            L"FocusMode", MB_YESNO | MB_ICONQUESTION, 300000);
     soruAcik_ = false;
     if (oturum != oturumNo_ || !aktif_ || cevap == IDYES) return;
     calismaMs_ -= sure;
@@ -876,7 +878,7 @@ void Uygulama::TrayEkle() {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
     nid.uCallbackMessage = WM_UYGULAMA_TRAY;
     nid.hIcon = ikonKapali_;
-    wcscpy_s(nid.szTip, L"Çalışma modu: kapalı");
+    wcscpy_s(nid.szTip, L"FocusMode: kapalı");
     Shell_NotifyIconW(NIM_ADD, &nid);
     nid.uVersion = NOTIFYICON_VERSION_4;
     Shell_NotifyIconW(NIM_SETVERSION, &nid);
@@ -887,7 +889,7 @@ void Uygulama::TrayGuncelle() {
     std::wstring ipucu;
     HICON ikon = ikonKapali_;
     if (!aktif_) {
-        ipucu = L"Çalışma modu: kapalı";
+        ipucu = L"FocusMode: kapalı";
     } else if (molada_) {
         ikon = ikonMola_;
         ipucu = (uzunMola_ ? L"Uzun molada: " : L"Molada: ") +
@@ -1011,11 +1013,26 @@ void Uygulama::KisayollariKaydet(std::wstring& uyari) {
     if (!sorunlu.empty()) uyari = L"Kısayol kullanılamıyor (başka bir program kullanıyor olabilir): " + sorunlu;
 }
 
+// Eski surumler "CalismaModu" adiyla kaydediyordu: ayni komutla yeni ada tasi
+void Uygulama::EskiOtomatikBaslatmayiTasi() {
+    HKEY k;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, RUN_ANAHTARI, 0, KEY_READ | KEY_SET_VALUE, &k) != ERROR_SUCCESS) return;
+    DWORD tip = 0, boy = 0;
+    if (RegQueryValueExW(k, ESKI_RUN_DEGERI, nullptr, &tip, nullptr, &boy) == ERROR_SUCCESS && tip == REG_SZ && boy > 0) {
+        std::vector<BYTE> veri(boy);
+        if (RegQueryValueExW(k, ESKI_RUN_DEGERI, nullptr, &tip, veri.data(), &boy) == ERROR_SUCCESS &&
+            RegSetValueExW(k, RUN_DEGERI, 0, REG_SZ, veri.data(), boy) == ERROR_SUCCESS)
+            RegDeleteValueW(k, ESKI_RUN_DEGERI);
+    }
+    RegCloseKey(k);
+}
+
 bool Uygulama::OtomatikBaslatmaAcik() const {
     HKEY k;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, RUN_ANAHTARI, 0, KEY_READ, &k) != ERROR_SUCCESS) return false;
     DWORD tip = 0, boy = 0;
-    bool var = RegQueryValueExW(k, RUN_DEGERI, nullptr, &tip, nullptr, &boy) == ERROR_SUCCESS;
+    bool var = RegQueryValueExW(k, RUN_DEGERI, nullptr, &tip, nullptr, &boy) == ERROR_SUCCESS ||
+               RegQueryValueExW(k, ESKI_RUN_DEGERI, nullptr, &tip, nullptr, &boy) == ERROR_SUCCESS;
     RegCloseKey(k);
     return var;
 }
@@ -1023,6 +1040,7 @@ bool Uygulama::OtomatikBaslatmaAcik() const {
 void Uygulama::OtomatikBaslatmaDegistir() {
     if (OtomatikBaslatmaAcik()) {
         RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_ANAHTARI, RUN_DEGERI);
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_ANAHTARI, ESKI_RUN_DEGERI);
         bildirim_.Goster(L"Windows açılınca artık başlamayacak.");
         return;
     }

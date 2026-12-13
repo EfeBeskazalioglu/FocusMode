@@ -207,7 +207,7 @@ void IstatistikPenceresi::Ac() {
         CihazBirak();
         DestroyWindow(hwnd_);
         hwnd_ = nullptr;
-        MessageBoxW(nullptr, L"DirectX 11 başlatılamadı.", L"Çalışma Modu", MB_ICONERROR);
+        MessageBoxW(nullptr, L"DirectX 11 başlatılamadı.", L"FocusMode", MB_ICONERROR);
         return;
     }
 

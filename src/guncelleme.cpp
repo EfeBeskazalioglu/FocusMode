@@ -13,7 +13,8 @@
 namespace {
 
 const wchar_t* API_ADRESI = L"https://api.github.com/repos/EfeBeskazalioglu/FocusMode/releases/latest";
-const wchar_t* EXE_ADI = L"CalismaModu.exe";
+// Release varligi; eski adli olan v0.5.0 ve oncesi icin de yuklenir
+const wchar_t* EXE_ADLARI[] = {L"FocusMode.exe", L"CalismaModu.exe"};
 constexpr DWORD ILK_BEKLEME_MS = 60 * 1000;
 constexpr DWORD ARALIK_MS = 24 * 60 * 60 * 1000;
 
@@ -28,7 +29,7 @@ bool HttpAl(const std::wstring& adres, std::string* govde, HANDLE dosya, const w
     uc.dwUrlPathLength = 2048;
     if (!WinHttpCrackUrl(adres.c_str(), 0, 0, &uc) || uc.nScheme != INTERNET_SCHEME_HTTPS) return false;
 
-    std::wstring ajan = L"CalismaModu/" + util::Genislet(CALISMA_MODU_SURUM);
+    std::wstring ajan = L"FocusMode/" + util::Genislet(CALISMA_MODU_SURUM);
     HINTERNET oturum = WinHttpOpen(ajan.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
                                    WINHTTP_NO_PROXY_BYPASS, 0);
     if (!oturum) return false;
@@ -161,15 +162,19 @@ void Guncelleme::Kontrol() {
     if (!HttpAl(API_ADRESI, &json, nullptr, L"application/vnd.github+json")) return;
     std::string etiket;
     if (JsonMetin(json, "tag_name", 0, etiket) == std::string::npos) return;
-    // Varliklar arasinda CalismaModu.exe
+    // Varliklar arasinda FocusMode.exe (yoksa eski adiyla CalismaModu.exe)
     std::string adres, bulunanAdres;
-    size_t pos = 0;
-    while ((pos = JsonMetin(json, "browser_download_url", pos, adres)) != std::string::npos) {
-        std::wstring a = util::Genislet(adres);
-        if (a.size() > wcslen(EXE_ADI) && util::Esit(a.substr(a.size() - wcslen(EXE_ADI) - 1), L"/" + std::wstring(EXE_ADI))) {
-            bulunanAdres = adres;
-            break;
+    for (const wchar_t* exeAdi : EXE_ADLARI) {
+        std::wstring son = L"/" + std::wstring(exeAdi);
+        size_t pos = 0;
+        while ((pos = JsonMetin(json, "browser_download_url", pos, adres)) != std::string::npos) {
+            std::wstring a = util::Genislet(adres);
+            if (a.size() > son.size() && util::Esit(a.substr(a.size() - son.size()), son)) {
+                bulunanAdres = adres;
+                break;
+            }
         }
+        if (!bulunanAdres.empty()) break;
     }
     std::wstring e = util::Genislet(etiket);
     if (bulunanAdres.empty() || !DahaYeni(e, util::Genislet(CALISMA_MODU_SURUM))) return;

@@ -233,7 +233,7 @@ std::wstring AyarMetni(const Ayarlar& a) {
     };
     auto sayi = [&](const wchar_t* anahtar, int v) { deger(anahtar, std::to_wstring(v)); };
 
-    satir(L"; Çalışma Modu ayarları");
+    satir(L"; FocusMode ayarları");
     satir(L"; İstatistik penceresindeki Ayarlar sayfasından düzenleyebilirsin. Elle değiştirirsen");
     satir(L"; tray menüsünden \"Ayarları yeniden yükle\" de.");
     satir(L"; ; veya # ile başlayan satırlar açıklamadır.");

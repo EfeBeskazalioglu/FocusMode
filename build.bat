@@ -1,5 +1,5 @@
 @echo off
-rem Calisma Modu'nu derler: build\CalismaModu.exe
+rem FocusMode'u derler: build\FocusMode.exe
 setlocal
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 set "VSDIR="
@@ -14,4 +14,4 @@ call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 cmake -S "%~dp0." -B "%~dp0build" -G Ninja -DCMAKE_BUILD_TYPE=Release || exit /b 1
 cmake --build "%~dp0build" || exit /b 1
 echo.
-echo Hazir: %~dp0build\CalismaModu.exe
+echo Hazir: %~dp0build\FocusMode.exe

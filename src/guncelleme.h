@@ -16,7 +16,7 @@ class Guncelleme {
 public:
     struct Surum {
         std::wstring etiket;   // "v0.4.0"
-        std::wstring adres;    // CalismaModu.exe indirme adresi
+        std::wstring adres;    // exe indirme adresi
     };
 
     ~Guncelleme() { Durdur(); }

@@ -1,4 +1,4 @@
-# Çalışma Modu
+# FocusMode
 
 Windows için küçük bir odaklanma aracı: pomodoro, mola hatırlatmaları, dikkat dağıtan uygulama ve sitelere "soft-block", çalışma günlüğü ve istatistik penceresi. Tray'de çalışır, tek bir exe'dir, boştayken birkaç MB bellek kullanır.
 
@@ -28,15 +28,17 @@ Tray ikonu durumu gösterir: gri halka = kapalı, yeşil = çalışıyor, turunc
 
 ## Kurulum
 
-1. [Releases](../../releases) sayfasından `CalismaModu.exe`'yi indir ve sabit bir klasöre koy (örneğin `%LOCALAPPDATA%\CalismaModu`).
+1. [Releases](../../releases) sayfasından `FocusMode.exe`'yi indir ve sabit bir klasöre koy (örneğin `%LOCALAPPDATA%\FocusMode`).
 2. Çalıştır. İlk açılışta yanına `calisma_modu.ini` ayar dosyasını oluşturur.
 3. Tray menüsünden **Windows açılınca başlat**'ı işaretle.
 
 GitHub CLI ile:
 
 ```
-gh release download --repo EfeBeskazalioglu/FocusMode --pattern CalismaModu.exe
+gh release download --repo EfeBeskazalioglu/FocusMode --pattern FocusMode.exe
 ```
+
+Uygulamanın eski adı Çalışma Modu'ydu. Eski sürümler kendini yerinde günceller (exe'nin dosya adı değişmez); ayar ve günlük dosyalarının adları da aynı kaldı (`calisma_modu.ini`, `calisma_gunlugu.*.csv`).
 
 ## Ayarlar
 
@@ -54,9 +56,9 @@ Gerekenler: Visual Studio Build Tools (C++ masaüstü geliştirme), CMake ve Nin
 build.bat
 ```
 
-Çıktı: `build\CalismaModu.exe`. [Dear ImGui](https://github.com/ocornut/imgui) CMake tarafından otomatik indirilir. Her `v*` etiketi GitHub Actions'ta derlenip Releases'a eklenir.
+Çıktı: `build\FocusMode.exe`. [Dear ImGui](https://github.com/ocornut/imgui) CMake tarafından otomatik indirilir. Her `v*` etiketi GitHub Actions'ta derlenip Releases'a eklenir.
 
-Denerken gerçek ayar ve günlüğe dokunmamak için ayrı bir ayar dosyası ver: `CalismaModu.exe --config C:\yol\test.ini`. Farklı ayar dosyasıyla açılan kopya, kurulu olanla aynı anda çalışabilir (kısayolları farklı seç). Güncellemeyi denemek için eski sürüm gibi görünen bir derleme: `cmake ... -DTEST_SURUMU=0.0.1`.
+Denerken gerçek ayar ve günlüğe dokunmamak için ayrı bir ayar dosyası ver: `FocusMode.exe --config C:\yol\test.ini`. Farklı ayar dosyasıyla açılan kopya, kurulu olanla aynı anda çalışabilir (kısayolları farklı seç). Güncellemeyi denemek için eski sürüm gibi görünen bir derleme: `cmake ... -DTEST_SURUMU=0.0.1`.
 
 ## Kod düzeni
 

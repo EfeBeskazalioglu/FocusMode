@@ -22,14 +22,20 @@ jobs:
       - name: Build
         run: cmake --build build --config Release
 
+      # v0.5.0 ve oncesi guncellemeyi CalismaModu.exe adiyla arar: ayni exe o adla da yuklenir
+      - name: Eski ad
+        run: Copy-Item build/Release/FocusMode.exe build/Release/CalismaModu.exe
+
       - uses: actions/upload-artifact@v4
         with:
-          name: CalismaModu
-          path: build/Release/CalismaModu.exe
+          name: FocusMode
+          path: build/Release/FocusMode.exe
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/Release/CalismaModu.exe
+          files: |
+            build/Release/FocusMode.exe
+            build/Release/CalismaModu.exe
           generate_release_notes: true

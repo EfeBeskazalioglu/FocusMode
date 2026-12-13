@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(CalismaModu VERSION 0.5.0 LANGUAGES CXX)
+project(FocusMode VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,7 +27,7 @@ add_library(imgui STATIC
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends ${imgui_SOURCE_DIR}/misc/cpp)
 target_compile_definitions(imgui PUBLIC UNICODE _UNICODE)
 
-add_executable(CalismaModu WIN32
+add_executable(FocusMode WIN32
   src/main.cpp
   src/uygulama.cpp
   src/ayarlar.cpp
@@ -49,12 +49,12 @@ set(CALISMA_MODU_SURUM "${PROJECT_VERSION}")
 if(TEST_SURUMU)
   set(CALISMA_MODU_SURUM "${TEST_SURUMU}")
 endif()
-target_compile_definitions(CalismaModu PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
+target_compile_definitions(FocusMode PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
   CALISMA_MODU_SURUM="${CALISMA_MODU_SURUM}")
-target_link_libraries(CalismaModu PRIVATE imgui d3d11 dxgi d3dcompiler user32 shell32 ole32 uuid
+target_link_libraries(FocusMode PRIVATE imgui d3d11 dxgi d3dcompiler user32 shell32 ole32 uuid
   advapi32 gdi32 dwmapi shlwapi comdlg32 winhttp)
 
 if(MSVC)
-  target_compile_options(CalismaModu PRIVATE /utf-8 /W3 /permissive-)
+  target_compile_options(FocusMode PRIVATE /utf-8 /W3 /permissive-)
   target_compile_options(imgui PRIVATE /utf-8)
 endif()

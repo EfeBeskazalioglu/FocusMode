@@ -75,6 +75,7 @@ private:
     void KisayollariKaydet(std::wstring& uyari);
     void GunlukKlasorunuAc();
     bool OtomatikBaslatmaAcik() const;
+    void EskiOtomatikBaslatmayiTasi();
     void OtomatikBaslatmaDegistir();
 
     HINSTANCE inst_ = nullptr;
