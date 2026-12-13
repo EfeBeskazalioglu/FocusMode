@@ -946,6 +946,257 @@ void IstatistikPenceresi::DerslerSekmesi() {
     KartBitir();
 }
 
+
+// ============================================================== Takvim sekmesi
+
+// Son 53 haftanin GitHub tarzi isi haritasi. Sutunlar haftalar (Pazartesi ustte), tek renk tonu.
+void IstatistikPenceresi::TakvimSekmesi() {
+    const Tema& T = gTema;
+    const float o = olcek_;
+    ImGuiIO& io = ImGui::GetIO();
+    float genislik = ImGui::GetContentRegionAvail().x;
+
+    // Filtre secenekleri: Tumu + ayardaki dersler + gunlukte gecen diger dersler (+ etiketsiz)
+    std::vector<std::wstring> secenekler = dersler_;
+    bool etiketsizVar = false;
+    for (const Kayit& k : kayitlar_) {
+        if (k.ders.empty()) {
+            etiketsizVar = true;
+            continue;
+        }
+        if (std::find(secenekler.begin(), secenekler.end(), k.ders) == secenekler.end()) secenekler.push_back(k.ders);
+    }
+    // Secili filtre artik yoksa (ayardan silindi) Tumu'ne don
+    if (takvimFiltre_ && !(takvimEtiketsiz_ && etiketsizVar) &&
+        std::find(secenekler.begin(), secenekler.end(), takvimDers_) == secenekler.end()) {
+        takvimFiltre_ = false;
+        takvimEtiketsiz_ = false;
+    }
+
+    SYSTEMTIME simdi = util::YerelSimdi();
+    std::wstring bugun = util::TarihMetni(simdi);
+    std::wstring dersFiltre = takvimEtiketsiz_ ? std::wstring() : takvimDers_;
+    std::map<std::wstring, GunVerisi> veri =
+        takvimFiltre_ ? Gunluk::GunlereTopla(kayitlar_, &dersFiltre) : veri_;
+    CanliDurum c = b_.canli();
+    if (c.aktif && (!takvimFiltre_ || c.ders == dersFiltre)) {
+        GunVerisi& g = veri[bugun];
+        g.dk += c.calismaDk;
+        g.pomo += c.pomodoro;
+    }
+
+    // 53 hafta: bu haftanin Pazartesi'sinden 52 hafta geriye
+    constexpr int HAFTA = 53;
+    int bugunSira = (simdi.wDayOfWeek + 6) % 7;   // Pazartesi = 0
+    SYSTEMTIME ilk = util::GunEkle(simdi, -(52 * 7 + bugunSira));
+    struct Hucre {
+        SYSTEMTIME st;
+        std::wstring tarih;
+        GunVerisi g;
+        bool gelecek = false;
+    };
+    std::vector<Hucre> hucreler(HAFTA * 7);
+    int toplam = 0, toplamPomo = 0, calisilan = 0, enCok = 0;
+    const Hucre* enYogun = nullptr;
+    for (int i = 0; i < HAFTA * 7; i++) {
+        Hucre& h = hucreler[i];
+        h.st = util::GunEkle(ilk, i);
+        h.tarih = util::TarihMetni(h.st);
+        h.gelecek = h.tarih > bugun;
+        if (auto it = veri.find(h.tarih); it != veri.end() && !h.gelecek) h.g = it->second;
+        toplam += h.g.dk;
+        toplamPomo += h.g.pomo;
+        if (h.g.dk > 0) calisilan++;
+        if (h.g.dk > enCok) {
+            enCok = h.g.dk;
+            enYogun = &h;
+        }
+    }
+    // 4 kademe: en yogun gune gore ceyrekler (en az 1 saate gore olceklenir)
+    int olcek = std::max(enCok, 60);
+    auto kademe = [&](int dk) {
+        if (dk <= 0) return 0;
+        return std::clamp((int)std::ceil(4.0 * dk / olcek), 1, 4);
+    };
+    ImVec4 tonlar[5];
+    tonlar[0] = T.cubukArka;
+    for (int k = 1; k <= 4; k++) tonlar[k] = Karistir(T.cubukArka, T.yesil, 0.30f + 0.70f * (k - 1) / 3.0f);
+
+    KartBasla("##takvim", genislik);
+    {
+        ImGui::PushFont(baslik_);
+        Yazi("Son 12 ay");
+        ImGui::PopFont();
+
+        // Ders filtresi (sagda)
+        std::string onizleme = !takvimFiltre_     ? std::string("Tüm dersler")
+                               : takvimEtiketsiz_ ? std::string("Etiketsiz")
+                                                  : U8(takvimDers_);
+        float comboW = std::min(200 * o, genislik * 0.45f);
+        ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - comboW);
+        ImGui::SetNextItemWidth(comboW);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(9 * o, 3 * o));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, T.kart);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, Karistir(T.kart, T.vurgu, 0.10f));
+        ImGui::PushStyleColor(ImGuiCol_Border, T.kenar);
+        ImGui::PushStyleColor(ImGuiCol_Header, Karistir(T.kart, T.vurgu, 0.22f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, Karistir(T.kart, T.vurgu, 0.12f));
+        if (ImGui::BeginCombo("##takvimDers", onizleme.c_str())) {
+            if (ImGui::Selectable("Tüm dersler", !takvimFiltre_)) takvimFiltre_ = false;
+            for (size_t i = 0; i < secenekler.size(); i++) {
+                ImGui::PushID((int)i);
+                bool secili = takvimFiltre_ && !takvimEtiketsiz_ && takvimDers_ == secenekler[i];
+                if (ImGui::Selectable(U8(secenekler[i]).c_str(), secili)) {
+                    takvimFiltre_ = true;
+                    takvimEtiketsiz_ = false;
+                    takvimDers_ = secenekler[i];
+                }
+                ImGui::PopID();
+            }
+            if (etiketsizVar && ImGui::Selectable("Etiketsiz", takvimFiltre_ && takvimEtiketsiz_)) {
+                takvimFiltre_ = true;
+                takvimEtiketsiz_ = true;
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopStyleColor(5);
+        ImGui::PopStyleVar(2);
+        ImGui::Dummy(ImVec2(0, 2 * o));
+
+        // Izgara olculeri
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        float icGen = ImGui::GetContentRegionAvail().x;
+        float etiketH = etiket_->FontSize;
+        float solW = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, "Pzt").x + 6 * o;
+        float adim = std::floor((icGen - solW) / HAFTA);   // hucre + bosluk
+        float bosluk = std::max(1.0f, std::round(adim * 0.18f));
+        float hucre = adim - bosluk;
+        float yuvarlak = std::min(2.0f * o, hucre / 3);
+        ImVec2 p0 = ImGui::GetCursorScreenPos();
+        float izgaraX = p0.x + solW;
+        float izgaraY = p0.y + etiketH + 4 * o;
+
+        // Ay etiketleri: ayin ilk gununu iceren haftanin ustune
+        float sonEtiketSag = -1e9f;
+        for (int w = 0; w < HAFTA; w++) {
+            for (int d = 0; d < 7; d++) {
+                const Hucre& h = hucreler[w * 7 + d];
+                if (h.st.wDay != 1 || h.gelecek) continue;
+                const char* ad = AY_ADLARI[(h.st.wMonth + 11) % 12];
+                float x = izgaraX + w * adim;
+                float tw = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, ad).x;
+                if (x > sonEtiketSag + 4 * o && x + tw <= izgaraX + HAFTA * adim) {
+                    dl->AddText(etiket_, etiket_->FontSize, ImVec2(x, p0.y), Renk(T.soluk), ad);
+                    sonEtiketSag = x + tw;
+                }
+            }
+        }
+        // Gun etiketleri: Pzt, Car, Cum
+        const char* gunAdlari[] = {"Pzt", nullptr, "Çar", nullptr, "Cum", nullptr, nullptr};
+        for (int d = 0; d < 7; d++) {
+            if (!gunAdlari[d]) continue;
+            float y = izgaraY + d * adim + (hucre - etiketH) / 2;
+            dl->AddText(etiket_, etiket_->FontSize, ImVec2(p0.x, y), Renk(T.silik), gunAdlari[d]);
+        }
+
+        // Hucreler
+        ImVec2 fare = io.MousePos;
+        const Hucre* uzerinde = nullptr;
+        bool pencereUzerinde = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+        for (int w = 0; w < HAFTA; w++) {
+            for (int d = 0; d < 7; d++) {
+                const Hucre& h = hucreler[w * 7 + d];
+                if (h.gelecek) continue;
+                ImVec2 a(izgaraX + w * adim, izgaraY + d * adim);
+                ImVec2 b(a.x + hucre, a.y + hucre);
+                bool hover = pencereUzerinde && fare.x >= a.x && fare.x < a.x + adim && fare.y >= a.y &&
+                             fare.y < a.y + adim;
+                if (hover) uzerinde = &h;
+                dl->AddRectFilled(a, b, Renk(tonlar[kademe(h.g.dk)]), yuvarlak);
+                if (h.tarih == bugun)
+                    dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), Renk(T.soluk), yuvarlak + 1, 0,
+                                1.0f);
+                if (hover)
+                    dl->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), Renk(T.yazi), yuvarlak + 1, 0,
+                                1.0f);
+            }
+        }
+        float izgaraAlt = izgaraY + 7 * adim;
+
+        // Renk aciklamasi: Az [] [] [] [] [] Cok
+        {
+            float y = izgaraAlt + 6 * o;
+            const char* cok = "Çok";
+            float cokW = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, cok).x;
+            float x = izgaraX + HAFTA * adim - bosluk - cokW;
+            dl->AddText(etiket_, etiket_->FontSize, ImVec2(x, y), Renk(T.silik), cok);
+            x -= 6 * o;
+            float hy = y + (etiketH - hucre) / 2;
+            for (int k = 4; k >= 0; k--) {
+                x -= hucre;
+                dl->AddRectFilled(ImVec2(x, hy), ImVec2(x + hucre, hy + hucre), Renk(tonlar[k]), yuvarlak);
+                x -= bosluk + 1;
+            }
+            const char* az = "Az";
+            float azW = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, az).x;
+            dl->AddText(etiket_, etiket_->FontSize, ImVec2(x - 5 * o - azW, y), Renk(T.silik), az);
+        }
+        ImGui::Dummy(ImVec2(icGen, izgaraAlt + 6 * o + etiketH - p0.y));
+
+        if (uzerinde) {
+            const Hucre& h = *uzerinde;
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12 * o, 10 * o));
+            ImGui::BeginTooltip();
+            ImGui::PushFont(baslik_);
+            Yazi(std::format("{} {} {} · {}", h.st.wDay, AY_ADLARI[(h.st.wMonth + 11) % 12], h.st.wYear,
+                             U8(util::GunKisaAdi(h.st.wDayOfWeek))));
+            ImGui::PopFont();
+            if (h.g.dk > 0) {
+                Yazi(U8(util::SureMetni(h.g.dk)) + " çalışma");
+                RenkliYazi(T.soluk, std::format("{} pomodoro", h.g.pomo));
+            } else {
+                RenkliYazi(T.soluk, "çalışma yok");
+            }
+            ImGui::EndTooltip();
+            ImGui::PopStyleVar();
+        }
+    }
+    KartBitir();
+
+    // ---------------- Yil ozeti
+    {
+        float sutunAra = ImGui::GetStyle().ItemSpacing.x;
+        float kartW = (genislik - sutunAra * 2) / 3;
+        auto ozetKarti = [&](const char* id, const char* etiket, const std::string& deger, const std::string& alt) {
+            KartBasla(id, kartW);
+            Etiket(etiket);
+            ImGui::PushFont(orta_);
+            Yazi(deger);
+            ImGui::PopFont();
+            ImGui::PushFont(etiket_);
+            RenkliYazi(T.soluk, alt);
+            ImGui::PopFont();
+            KartBitir();
+        };
+        ozetKarti("##yilToplam", "TOPLAM", toplam > 0 ? U8(util::SureMetni(toplam)) : "—",
+                  std::format("{} pomodoro", toplamPomo));
+        ImGui::SameLine();
+        ozetKarti("##yilGun", "ÇALIŞILAN GÜN", std::to_string(calisilan),
+                  calisilan ? std::format("günde ort. {}", U8(util::SureMetni((int)std::lround((double)toplam / calisilan))))
+                            : std::string("son 12 ayda"));
+        ImGui::SameLine();
+        std::string enYogunAlt = enYogun ? std::format("{} {} {}", enYogun->st.wDay,
+                                                       AY_ADLARI[(enYogun->st.wMonth + 11) % 12], enYogun->st.wYear)
+                                         : std::string("henüz yok");
+        ozetKarti("##yilEnYogun", "EN YOĞUN GÜN", enYogun ? U8(util::SureMetni(enYogun->g.dk)) : "—", enYogunAlt);
+    }
+    // Alt satir diger sekmelerdeki gibi pencerenin altinda kalsin
+    float altH = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;
+    float bos = ImGui::GetContentRegionAvail().y - altH;
+    if (bos > 0) ImGui::Dummy(ImVec2(0, bos - ImGui::GetStyle().ItemSpacing.y));
+}
+
 // ============================================================== Notlar sekmesi
 
 void IstatistikPenceresi::NotlarSekmesi() {
@@ -1059,6 +1310,11 @@ void IstatistikPenceresi::Ciz() {
         if (ImGui::BeginTabItem("Dersler")) {
             ImGui::Dummy(ImVec2(0, 4 * o));
             DerslerSekmesi();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Takvim")) {
+            ImGui::Dummy(ImVec2(0, 4 * o));
+            TakvimSekmesi();
             ImGui::EndTabItem();
         }
         std::string notEtiket = notlar_.empty() ? std::string("Notlar") : std::format("Notlar ({})", notlar_.size());

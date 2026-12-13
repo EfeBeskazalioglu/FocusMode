@@ -50,6 +50,7 @@ private:
     void OzetSekmesi();
     void NotlarSekmesi();
     void DerslerSekmesi();
+    void TakvimSekmesi();
     void Stil();
     void Fontlar();
 
@@ -76,5 +77,8 @@ private:
     std::map<std::wstring, GunVerisi> veri_;   // kayitlar_'in gunlere gore toplami
     std::vector<std::wstring> dersler_;
     int dersDonemi_ = 0;                        // 0: bu hafta, 1: son 30 gun, 2: tumu
+    bool takvimFiltre_ = false;                 // false: tum dersler
+    bool takvimEtiketsiz_ = false;              // filtre: etiketsiz oturumlar
+    std::wstring takvimDers_;
     std::vector<Not> notlar_;
 };
