@@ -43,4 +43,12 @@ bool DosyaYaz(const std::wstring& yol, const std::wstring& icerik, bool bom);
 bool DosyayaEkle(const std::wstring& yol, const std::wstring& icerik);
 void KlasoruOlustur(const std::wstring& dosyaYolu);
 
+// Senkronize klasorde (Drive) iki bilgisayar ayni dosyaya yazinca cakisma kopyasi olusur.
+// Bu yuzden her bilgisayar kendi dosyasina yazar: calisma_gunlugu.csv -> calisma_gunlugu.<BILGISAYAR>.csv
+std::wstring BilgisayarAdi();                                  // dosya adina uygun (A-Z 0-9 - _)
+std::wstring BilgisayarDosyasi(const std::wstring& temel);     // bu bilgisayarin dosyasi
+// Okunacak dosyalar: temel dosya (varsa, eski surumlerin yazdigi) + tum bilgisayarlarin dosyalari.
+// Drive'in "ad (1).csv" gibi cakisma kopyalari alinmaz.
+std::vector<std::wstring> KardesDosyalar(const std::wstring& temel);
+
 }  // namespace util

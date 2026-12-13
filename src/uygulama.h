@@ -73,6 +73,7 @@ private:
     std::vector<std::wstring> AyarlariYukle(bool ilk, bool sessiz = false);
     std::vector<std::wstring> AyarlariKaydet(const Ayarlar& yeni);
     void KisayollariKaydet(std::wstring& uyari);
+    void GunlukKlasorunuAc();
     bool OtomatikBaslatmaAcik() const;
     void OtomatikBaslatmaDegistir();
 

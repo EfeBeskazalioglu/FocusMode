@@ -602,7 +602,8 @@ void IstatistikPenceresi::AyarSayfasi() {
     // ---------------- Gunluk ve baslangic
     bolumBasla("##bGunluk", "Genel",
                "Günlük dosyası boşsa exe'nin yanındaki calisma_gunlugu.csv kullanılır. Senkronize bir klasör "
-               "verirsen birden fazla bilgisayarda aynı günlük kullanılır.");
+               "verirsen birden fazla bilgisayarda aynı günlük kullanılır: her bilgisayar yanına kendi dosyasını "
+               "yazar (calisma_gunlugu.<bilgisayar>.csv), istatistikler hepsini birlikte okur.");
     {
         float gozatW = ImGui::CalcTextSize("Gözat…").x + ImGui::GetStyle().FramePadding.x * 2;
         float x0 = ImGui::GetCursorPosX();

@@ -1330,7 +1330,7 @@ void IstatistikPenceresi::Ciz() {
     // ---------------- Alt satir
     if (SadeDugme("Yenile")) VeriYenile();
     ImGui::SameLine();
-    if (SadeDugme("Günlüğü aç")) b_.gunlukAc();
+    if (SadeDugme("Günlük klasörü")) b_.gunlukAc();
     ImGui::SameLine();
     if (SadeDugme("Ayarlar")) {
         TaslakYukle();

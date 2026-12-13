@@ -291,6 +291,8 @@ std::wstring AyarMetni(const Ayarlar& a) {
     satir(L"[Gunluk]");
     satir(L"; Çalışma günlüğü (CSV). Boş bırakırsan exe'nin yanındaki calisma_gunlugu.csv kullanılır.");
     satir(L"; Birden fazla bilgisayarda aynı günlüğü kullanmak için senkronize bir klasör ver.");
+    satir(L"; Her bilgisayar yanına kendi dosyasını yazar (calisma_gunlugu.<BILGISAYAR>.csv),");
+    satir(L"; istatistikler hepsini birlikte okur. Böylece Drive'da çakışma kopyası oluşmaz.");
     satir(L"; %USERPROFILE% gibi değişkenler kullanılabilir.");
     deger(L"dosya", a.gunlukDosyasi);
     satir(L"");

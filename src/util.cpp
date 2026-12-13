@@ -224,4 +224,60 @@ void KlasoruOlustur(const std::wstring& dosyaYolu) {
         SHCreateDirectoryExW(nullptr, klasor.c_str(), nullptr);
 }
 
+namespace {
+// "C:\a\calisma_gunlugu.csv" -> ("C:\a\", "calisma_gunlugu", ".csv")
+void YolAyir(const std::wstring& yol, std::wstring& klasor, std::wstring& kok, std::wstring& uzanti) {
+    size_t ayrac = yol.find_last_of(L"\\/");
+    klasor = ayrac == std::wstring::npos ? L"" : yol.substr(0, ayrac + 1);
+    std::wstring ad = yol.substr(klasor.size());
+    size_t nokta = ad.find_last_of(L'.');
+    kok = nokta == std::wstring::npos ? ad : ad.substr(0, nokta);
+    uzanti = nokta == std::wstring::npos ? L"" : ad.substr(nokta);
+}
+
+bool AdKarakteri(wchar_t c) {
+    return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'-' || c == L'_';
+}
+}  // namespace
+
+std::wstring BilgisayarAdi() {
+    wchar_t ad[MAX_COMPUTERNAME_LENGTH + 1] = {};
+    DWORD boy = MAX_COMPUTERNAME_LENGTH + 1;
+    std::wstring s = GetComputerNameW(ad, &boy) ? std::wstring(ad, boy) : L"";
+    for (wchar_t& c : s)
+        if (!AdKarakteri(c)) c = L'_';
+    return s.empty() ? L"PC" : s;
+}
+
+std::wstring BilgisayarDosyasi(const std::wstring& temel) {
+    std::wstring klasor, kok, uzanti;
+    YolAyir(temel, klasor, kok, uzanti);
+    return klasor + kok + L"." + BilgisayarAdi() + uzanti;
+}
+
+std::vector<std::wstring> KardesDosyalar(const std::wstring& temel) {
+    std::vector<std::wstring> liste;
+    if (DosyaVar(temel)) liste.push_back(temel);
+    std::wstring klasor, kok, uzanti;
+    YolAyir(temel, klasor, kok, uzanti);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((klasor + kok + L".*" + uzanti).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return liste;
+    do {
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        std::wstring ad = fd.cFileName;
+        // kok + "." + bilgisayar + uzanti; bilgisayar kismi sadece ad karakterlerinden olusmali
+        if (ad.size() <= kok.size() + 1 + uzanti.size() || !Esit(ad.substr(0, kok.size() + 1), kok + L".") ||
+            !Esit(ad.substr(ad.size() - uzanti.size()), uzanti))
+            continue;
+        std::wstring orta = ad.substr(kok.size() + 1, ad.size() - kok.size() - 1 - uzanti.size());
+        bool uygun = !orta.empty();
+        for (wchar_t c : orta)
+            if (!AdKarakteri(c)) uygun = false;
+        if (uygun) liste.push_back(klasor + ad);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return liste;
+}
+
 }  // namespace util

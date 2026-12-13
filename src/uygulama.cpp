@@ -136,7 +136,7 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
     b.kayitlar = [this] { return gunluk_.Kayitlar(); };
     b.dersler = [this] { return ayar_.dersler; };
     b.canli = [this] { return Canli(); };
-    b.gunlukAc = [this] { masaustu::Calistir(gunluk_.Dosya()); };
+    b.gunlukAc = [this] { GunlukKlasorunuAc(); };
     b.ayarlar = [this] { return ayar_; };
     b.ayarlariKaydet = [this](const Ayarlar& a) { return AyarlariKaydet(a); };
     b.otomatikAcik = [this] { return OtomatikBaslatmaAcik(); };
@@ -223,7 +223,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
                 case K_GUNCELLE: Guncelle(); break;
                 case K_AYAR_AC: istatistik_.AyarlariAc(); break;
                 case K_AYAR_YENILE: AyarlariYukle(false); break;
-                case K_GUNLUK_AC: masaustu::Calistir(gunluk_.Dosya()); break;
+                case K_GUNLUK_AC: GunlukKlasorunuAc(); break;
                 case K_OTOMATIK: OtomatikBaslatmaDegistir(); break;
                 case K_CIKIS:
                     Kapanirken();
@@ -914,7 +914,7 @@ void Uygulama::MenuGoster() {
                     (L"Dersi değiştir (" + (ders_.empty() ? std::wstring(L"etiketsiz") : ders_) + L")…").c_str());
     AppendMenuW(m, MF_STRING, K_NOT, (L"Hızlı not\t" + ayar_.notTusu).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, MF_STRING, K_GUNLUK_AC, L"Günlük dosyasını aç");
+    AppendMenuW(m, MF_STRING, K_GUNLUK_AC, L"Günlük klasörünü aç");
     AppendMenuW(m, MF_STRING, K_AYAR_AC, L"Ayarlar…");
     AppendMenuW(m, MF_STRING, K_AYAR_YENILE, L"Ayarları yeniden yükle");
     AppendMenuW(m, MF_STRING | (OtomatikBaslatmaAcik() ? MF_CHECKED : 0), K_OTOMATIK, L"Windows açılınca başlat");
@@ -928,6 +928,20 @@ void Uygulama::MenuGoster() {
     TrackPopupMenu(m, TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, p.x, p.y, 0, hwnd_, nullptr);
     PostMessageW(hwnd_, WM_NULL, 0, 0);
     DestroyMenu(m);
+}
+
+// Gunlukler bilgisayar basina ayri dosyada: klasoru acip bu bilgisayarin dosyasini sec
+void Uygulama::GunlukKlasorunuAc() {
+    std::wstring dosya = gunluk_.Dosya();
+    if (!util::DosyaVar(dosya)) {
+        auto liste = util::KardesDosyalar(ayar_.gunlukDosyasi.empty() ? util::ExeKlasoru() + L"\\calisma_gunlugu.csv"
+                                                                     : util::OrtamGenislet(ayar_.gunlukDosyasi));
+        if (!liste.empty()) dosya = liste.front();
+    }
+    if (util::DosyaVar(dosya))
+        masaustu::Calistir(L"explorer.exe", L"/select,\"" + dosya + L"\"");
+    else
+        masaustu::Calistir(dosya.substr(0, dosya.find_last_of(L"\\/") + 1));
 }
 
 // Ayarlar sayfasindan: INI'yi yeniden yazip yukler; sorunlari dondurur
