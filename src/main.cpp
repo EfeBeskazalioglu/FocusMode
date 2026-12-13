@@ -3,9 +3,11 @@
 #include <objbase.h>
 #include <shellapi.h>
 
+#include <functional>
 #include <string>
 
 #include "ayarlar.h"
+#include "util.h"
 #include "uygulama.h"
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
@@ -16,8 +18,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (_wcsicmp(argv[i], L"--config") == 0) ayarYolu = argv[i + 1];
     if (argv) LocalFree(argv);
 
-    // Tek kopya: zaten calisiyorsa istatistik penceresini ac ve cik
-    HANDLE kilit = CreateMutexW(nullptr, TRUE, L"Local\\CalismaModu.TekKopya");
+    // Tek kopya: zaten calisiyorsa istatistik penceresini ac ve cik.
+    // Baska bir ayar dosyasiyla (--config) calisan kopya ayri sayilir (test icin).
+    std::wstring kilitAdi = L"Local\\CalismaModu.TekKopya";
+    if (!util::Esit(ayarYolu, VarsayilanAyarYolu()))
+        kilitAdi += L"." + std::to_wstring(std::hash<std::wstring>{}(util::Kucuk(ayarYolu)));
+    HANDLE kilit = CreateMutexW(nullptr, TRUE, kilitAdi.c_str());
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (HWND w = FindWindowW(L"CalismaModuAna", nullptr)) PostMessageW(w, WM_UYGULAMA_GOSTER, 0, 0);
         if (kilit) CloseHandle(kilit);

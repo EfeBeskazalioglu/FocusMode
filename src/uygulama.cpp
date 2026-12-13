@@ -33,6 +33,7 @@ enum Komut : UINT {
     K_OTOMATIK,
     K_CIKIS,
     K_NOT,
+    K_DERS,
 };
 
 // "Win+F9" -> (MOD_WIN, VK_F9)
@@ -150,11 +151,13 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu) {
 
     bildirim_.Olustur(inst);
     notKutusu_.Olustur(inst);
+    dersSecici_.Olustur(inst);
     IstatistikPenceresi::Baglanti b;
     b.notlar = [this] { return notlar_.Hepsi(); };
     b.notSil = [this](const Not& n) { notlar_.Sil(n); };
     b.notTusu = [this] { return ayar_.notTusu; };
-    b.veri = [this] { return gunluk_.GunlereGore(); };
+    b.kayitlar = [this] { return gunluk_.Kayitlar(); };
+    b.dersler = [this] { return ayar_.dersler; };
     b.canli = [this] { return Canli(); };
     b.gunlukAc = [this] { masaustu::Calistir(gunluk_.Dosya()); };
     b.ayarlariAc = [this] { masaustu::Calistir(L"notepad.exe", L"\"" + ayarYolu_ + L"\""); };
@@ -228,6 +231,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
                 case K_MOLA: MolaDegistir(); break;
                 case K_BITIR: CalismaBitir(); break;
                 case K_NOT: HizliNot(); break;
+                case K_DERS: DersSec(); break;
                 case K_AYAR_AC: masaustu::Calistir(L"notepad.exe", L"\"" + ayarYolu_ + L"\""); break;
                 case K_AYAR_YENILE: AyarlariYukle(false); break;
                 case K_GUNLUK_AC: masaustu::Calistir(gunluk_.Dosya()); break;
@@ -275,7 +279,74 @@ void Uygulama::CalismaBaslat() {
         if (!UygulamalariAc()) bildirim_.Goster(DurumMetni(), 6000);
         return;
     }
+    if (ayar_.dersler.empty()) {
+        OturumuBaslat(L"");
+        return;
+    }
+    dersSecici_.Goster(ayar_.dersler, gunluk_.SonDers(), L"Ne çalışıyorsun?", L"Enter: başla   ·   Esc: vazgeç",
+                       [this](const std::wstring& ders) {
+                           if (!aktif_) OturumuBaslat(ders);
+                       });
+}
 
+// Calisirken dersi degistir: o ana kadarki sure eski dersin satiri olarak yazilir
+void Uygulama::DersSec() {
+    masaustu::WinTuslariBirakilsin();
+    if (!aktif_) {
+        CalismaBaslat();
+        return;
+    }
+    if (molada_) {
+        bildirim_.Goster(L"Dersi moladan dönünce değiştirebilirsin.");
+        return;
+    }
+    if (ayar_.dersler.empty()) {
+        bildirim_.Goster(L"Ders listesi boş. Ayarlardan ders ekleyebilirsin.");
+        return;
+    }
+    // Hareketsiz gecen sure varsa once sorulsun: yoksa yeni dersin sayacindan dusulurdu
+    if (hareketsizlikBaslangic_ && !soruAcik_) {
+        LASTINPUTINFO li{sizeof(li)};
+        GetLastInputInfo(&li);
+        HareketsizlikSor(util::SimdiMs() - (int64_t)(DWORD)(GetTickCount() - li.dwTime));
+        if (!aktif_ || molada_) return;
+    }
+    dersSecici_.Goster(ayar_.dersler, ders_, L"Dersi değiştir", L"Enter: değiştir   ·   Esc: vazgeç",
+                       [this](const std::wstring& ders) { DersiDegistir(ders); });
+}
+
+void Uygulama::DersiDegistir(const std::wstring& yeni) {
+    if (!aktif_ || molada_ || yeni == ders_) return;
+    int netDk = Dakika(CalismaSuresiMs());
+    std::wstring eski = ders_.empty() ? L"Etiketsiz" : ders_;
+    std::wstring mesaj;
+    if (netDk > 0) {
+        GunlugeYaz(netDk);
+        // Yeni satir icin sayaclar sifirlanir; kesintisiz sure (pomodoro) kaldigi yerden devam eder
+        Gunluk::Toplam t = gunluk_.Toplamlar();
+        bugunOnceki_ = t.bugun;
+        bugunPomodoroOnceki_ = t.pomodoro;
+        oturumPomodoro_ = 0;
+        calismaMs_ = 0;
+        segmentBaslangic_ = util::SimdiMs();
+        molaMs_ = 0;
+        molaSayisi_ = 0;
+        haricMs_ = 0;
+        denemeSayisi_ = 0;
+        devamSayisi_ = 0;
+        detay_.clear();
+        baslangicSaati_ = util::SaatMetni(util::YerelSimdi());
+        mesaj = eski + L": " + util::SureMetni(netDk) + L" kaydedildi.\n";
+    }
+    ders_ = yeni;
+    mesaj += L"Şimdi: " + (ders_.empty() ? std::wstring(L"etiketsiz") : ders_);
+    bildirim_.Goster(mesaj, 5000);
+    TrayGuncelle();
+    istatistik_.VeriYenile();
+}
+
+void Uygulama::OturumuBaslat(const std::wstring& ders) {
+    ders_ = ders;
     aktif_ = true;
     molada_ = false;
     uzunMola_ = false;
@@ -315,7 +386,8 @@ void Uygulama::CalismaBaslat() {
     masaustu::MasaustuneGit(calismaMasaustu_);
     Sleep(300);
     if (!UygulamalariAc()) {
-        std::wstring m = L"Çalışma modu açık. İyi çalışmalar.";
+        std::wstring m = ders_.empty() ? L"Çalışma modu açık. İyi çalışmalar."
+                                       : L"Çalışma modu açık: " + ders_ + L". İyi çalışmalar.";
         if (bugunOnceki_ > 0) m += L"\nBugün şimdiye kadar: " + util::SureMetni(bugunOnceki_);
         bildirim_.Goster(m);
     }
@@ -385,9 +457,11 @@ void Uygulama::CalismaBitir() {
     TrayGuncelle();
     if (ayar_.ikonlariGizle) masaustu::IkonlariAyarla(ikonlarBaslangictaGorunur_);
     GunlugeYaz(netDk);
+    istatistik_.VeriYenile();
     Gunluk::Toplam t = gunluk_.Toplamlar();
 
-    std::wstring ozet = L"Bu oturum: " + util::SureMetni(netDk) + L" çalışma";
+    std::wstring ozet = ders_.empty() ? L"" : L"Ders: " + ders_ + L"\n";
+    ozet += L"Bu oturum: " + util::SureMetni(netDk) + L" çalışma";
     if (oturumPomodoro_) ozet += std::format(L", {} pomodoro", oturumPomodoro_);
     if (molaSayisi_) ozet += std::format(L"\nMola: {} kez, toplam {}", molaSayisi_, util::SureMetni(Dakika(molaMs_)));
     if (haricMs_ >= 60000) ozet += L"\nSayılmayan hareketsiz süre: " + util::SureMetni((int)(haricMs_ / 60000));
@@ -453,6 +527,7 @@ void Uygulama::GunlugeYaz(int dk) {
     for (auto& [ad, sayi] : detay_) k.detay += (k.detay.empty() ? L"" : L", ") + ad + L" " + std::to_wstring(sayi);
     k.molaDk = Dakika(molaMs_);
     k.pomodoro = oturumPomodoro_;
+    k.ders = ders_;
     std::wstring yedek;
     if (!gunluk_.Yaz(k, &yedek))
         bildirim_.Goster(L"Günlük dosyasına yazılamadı (açık ya da kilitli olabilir).\nOturum şuraya kaydedildi: " + yedek,
@@ -542,8 +617,9 @@ int64_t Uygulama::CalismaSuresiMs() const {
 
 std::wstring Uygulama::DurumMetni() const {
     int net = Dakika(CalismaSuresiMs());
-    std::wstring m = std::format(L"Bu oturum: {}\nBugün: {} · {} pomodoro", util::SureMetni(net),
-                                 util::SureMetni(bugunOnceki_ + net), BugunPomodoro());
+    std::wstring m = ders_.empty() ? L"" : ders_ + L"\n";
+    m += std::format(L"Bu oturum: {}\nBugün: {} · {} pomodoro", util::SureMetni(net),
+                     util::SureMetni(bugunOnceki_ + net), BugunPomodoro());
     if (denemeSayisi_) m += std::format(L"\nKaçma denemesi: {}", denemeSayisi_);
     return m;
 }
@@ -565,6 +641,7 @@ CanliDurum Uygulama::Canli() const {
     c.pomodoroHedefDk = ayar_.molaOneriDk;
     c.molaHedefDk = uzunMola_ ? ayar_.uzunMolaDk : ayar_.molaDk;
     c.siradakiPomodoro = BugunPomodoro() + 1;
+    c.ders = ders_;
     return c;
 }
 
@@ -734,8 +811,8 @@ void Uygulama::TrayGuncelle() {
     } else {
         ikon = ikonCalisma_;
         int net = Dakika(CalismaSuresiMs());
-        ipucu = std::format(L"Çalışıyorsun: {}\nBugün: {} · {} pomodoro", util::SureMetni(net),
-                            util::SureMetni(bugunOnceki_ + net), BugunPomodoro());
+        ipucu = std::format(L"Çalışıyorsun{}: {}\nBugün: {} · {} pomodoro", ders_.empty() ? std::wstring() : L" (" + ders_ + L")",
+                            util::SureMetni(net), util::SureMetni(bugunOnceki_ + net), BugunPomodoro());
     }
     NOTIFYICONDATAW nid{};
     nid.cbSize = sizeof(nid);
@@ -756,6 +833,9 @@ void Uygulama::MenuGoster() {
     AppendMenuW(m, MF_STRING | (aktif_ ? 0 : MF_GRAYED), K_MOLA,
                 (molada_ ? std::wstring(L"Moladan dön") : std::wstring(L"Mola ver")).append(L"\t" + ayar_.molaTusu).c_str());
     AppendMenuW(m, MF_STRING | (aktif_ ? 0 : MF_GRAYED), K_BITIR, (L"Çalışmayı bitir\t" + ayar_.bitirTusu).c_str());
+    if (aktif_ && !ayar_.dersler.empty())
+        AppendMenuW(m, MF_STRING | (molada_ ? MF_GRAYED : 0), K_DERS,
+                    (L"Dersi değiştir (" + (ders_.empty() ? std::wstring(L"etiketsiz") : ders_) + L")…").c_str());
     AppendMenuW(m, MF_STRING, K_NOT, (L"Hızlı not\t" + ayar_.notTusu).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, K_GUNLUK_AC, L"Günlük dosyasını aç");
@@ -798,6 +878,7 @@ void Uygulama::AyarlariYukle(bool ilk) {
         bildirim_.Goster(L"Ayarlar yeniden yüklendi.");
     }
     if (aktif_) TrayGuncelle();
+    istatistik_.VeriYenile();
 }
 
 void Uygulama::KisayollariKaydet(std::wstring& uyari) {

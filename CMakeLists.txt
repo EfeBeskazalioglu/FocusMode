@@ -36,6 +36,7 @@ add_executable(CalismaModu WIN32
   src/istatistik.cpp
   src/notlar.cpp
   src/hizlinot.cpp
+  src/derssecici.cpp
   src/util.cpp
   src/app.manifest)
 

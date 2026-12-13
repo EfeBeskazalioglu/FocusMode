@@ -8,6 +8,7 @@
 
 #include "ayarlar.h"
 #include "bildirim.h"
+#include "derssecici.h"
 #include "gunluk.h"
 #include "hizlinot.h"
 #include "istatistik.h"
@@ -32,6 +33,9 @@ private:
 
     // Komutlar
     void CalismaBaslat();
+    void OturumuBaslat(const std::wstring& ders);
+    void DersSec();
+    void DersiDegistir(const std::wstring& yeni);
     void MolaDegistir();
     void CalismaBitir();
     void HizliNot();
@@ -75,6 +79,7 @@ private:
     Bildirim bildirim_;
     IstatistikPenceresi istatistik_;
     HizliNotKutusu notKutusu_;
+    DersSecici dersSecici_;
     Notlar notlar_;
     std::vector<std::wstring> bekleyenNotlar_;   // bu calisma parcasinda alinan, molada gosterilecek notlar
     HICON ikonKapali_ = nullptr, ikonCalisma_ = nullptr, ikonMola_ = nullptr;
@@ -85,6 +90,7 @@ private:
     bool aktif_ = false, molada_ = false, uzunMola_ = false, soruAcik_ = false;
     int oturumNo_ = 0;
     std::wstring baslangicSaati_;
+    std::wstring ders_;                 // bu oturumun dersi (bos: etiketsiz)
     int64_t calismaMs_ = 0;             // biten calisma parcalarinin toplami (net)
     int64_t segmentBaslangic_ = 0;      // su anki calisma parcasinin baslangici
     int64_t kesintisizBaslangic_ = 0;   // son moladan beri

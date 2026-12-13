@@ -50,6 +50,9 @@ struct Ayarlar {
     int pomodoroMinDk = 20;
     int hareketsizSoruDk = 30;
 
+    // [Dersler]  Win+F9'da secilen ders/konu listesi (bossa secim kutusu acilmaz)
+    std::vector<std::wstring> dersler;
+
     // [Gunluk]
     std::wstring gunlukDosyasi;   // bossa exe'nin yaninda
 

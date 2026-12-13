@@ -49,6 +49,13 @@ uzun_mola_dk = 20
 pomodoro_min_dk = 20
 hareketsiz_soru_dk = 30
 
+[Dersler]
+; Win+F9'a basınca ne çalıştığını seçersin; istatistikler derse göre ayrılır.
+; Her ders için bir "ders =" satırı yaz (en fazla 9 tanesi rakamla seçilir).
+; Hiç ders yoksa seçim kutusu açılmaz, oturum etiketsiz başlar.
+; ders = Matematik
+; ders = Fizik
+
 [Gunluk]
 ; Çalışma günlüğü (CSV). Boş bırakırsan exe'nin yanındaki calisma_gunlugu.csv kullanılır.
 ; Birden fazla bilgisayarda aynı günlüğü kullanmak için senkronize bir klasör ver.
@@ -201,6 +208,8 @@ bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::w
             }
         } else if (util::Kucuk(bolum) == L"haric" && anahtar == L"yol") {
             if (!deger.empty()) a.haricYollar.push_back(deger);
+        } else if (util::Kucuk(bolum) == L"dersler" && anahtar == L"ders") {
+            if (!deger.empty()) a.dersler.push_back(deger);
         } else {
             degerler[util::Kucuk(bolum) + L"." + anahtar] = deger;
         }

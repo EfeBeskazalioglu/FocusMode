@@ -1,17 +1,26 @@
 #include "gunluk.h"
 
 #include <format>
-#include <vector>
 
 #include "util.h"
 
 namespace {
-const std::wstring BASLIK = L"tarih;baslangic;bitis;dakika;kacma_denemesi;devam_edilen;detay;mola_dk;pomodoro";
+
+const std::wstring BASLIK =
+    L"tarih;baslangic;bitis;dakika;kacma_denemesi;devam_edilen;detay;mola_dk;pomodoro;ders";
+
+// CSV alanina ayirici ya da satir sonu girmesin
+std::wstring Alan(std::wstring s) {
+    for (wchar_t& c : s)
+        if (c == L';' || c == L'\n' || c == L'\r') c = L' ';
+    return util::Kirp(s);
 }
 
+}  // namespace
+
 bool Gunluk::Yaz(const OturumKaydi& k, std::wstring* yedekYolu) {
-    std::wstring satir = std::format(L"{};{};{};{};{};{};{};{};{}\n", k.tarih, k.baslangic, k.bitis, k.dk, k.kacma,
-                                     k.devam, k.detay, k.molaDk, k.pomodoro);
+    std::wstring satir = std::format(L"{};{};{};{};{};{};{};{};{};{}\n", k.tarih, k.baslangic, k.bitis, k.dk, k.kacma,
+                                     k.devam, Alan(k.detay), k.molaDk, k.pomodoro, Alan(k.ders));
     bool ok = false;
     if (!util::DosyaVar(yol_)) {
         ok = util::DosyaYaz(yol_, BASLIK + L"\n" + satir, true);
@@ -43,23 +52,44 @@ bool Gunluk::Yaz(const OturumKaydi& k, std::wstring* yedekYolu) {
     return ok;
 }
 
-std::map<std::wstring, GunVerisi> Gunluk::GunlereGore() const {
-    std::map<std::wstring, GunVerisi> gunler;
+std::vector<Kayit> Gunluk::Kayitlar() const {
+    std::vector<Kayit> liste;
     std::wstring icerik;
-    if (!util::DosyaOku(yol_, icerik)) return gunler;
+    if (!util::DosyaOku(yol_, icerik)) return liste;
     for (std::wstring satir : util::Bol(icerik, L'\n')) {
         if (!satir.empty() && satir.back() == L'\r') satir.pop_back();
         std::vector<std::wstring> alan = util::Bol(satir, L';');
-        int dk = 0;
-        if (alan.size() < 4 || !util::TamSayi(alan[3], dk)) continue;   // baslik ve bozuk satirlar atlanir
-        GunVerisi& g = gunler[alan[0]];
+        Kayit k;
+        if (alan.size() < 4 || !util::TamSayi(alan[3], k.dk)) continue;   // baslik ve bozuk satirlar atlanir
+        k.tarih = alan[0];
         int v = 0;
-        g.dk += dk;
-        if (alan.size() >= 5 && util::TamSayi(alan[4], v)) g.kacma += v;
-        if (alan.size() >= 8 && util::TamSayi(alan[7], v)) g.mola += v;
-        if (alan.size() >= 9 && util::TamSayi(alan[8], v)) g.pomo += v;
+        if (alan.size() >= 5 && util::TamSayi(alan[4], v)) k.kacma = v;
+        if (alan.size() >= 8 && util::TamSayi(alan[7], v)) k.mola = v;
+        if (alan.size() >= 9 && util::TamSayi(alan[8], v)) k.pomo = v;
+        if (alan.size() >= 10) k.ders = util::Kirp(alan[9]);
+        liste.push_back(std::move(k));
+    }
+    return liste;
+}
+
+std::map<std::wstring, GunVerisi> Gunluk::GunlereTopla(const std::vector<Kayit>& kayitlar, const std::wstring* ders) {
+    std::map<std::wstring, GunVerisi> gunler;
+    for (const Kayit& k : kayitlar) {
+        if (ders && k.ders != *ders) continue;
+        GunVerisi& g = gunler[k.tarih];
+        g.dk += k.dk;
+        g.pomo += k.pomo;
+        g.mola += k.mola;
+        g.kacma += k.kacma;
     }
     return gunler;
+}
+
+std::wstring Gunluk::SonDers() const {
+    std::vector<Kayit> liste = Kayitlar();
+    for (auto it = liste.rbegin(); it != liste.rend(); ++it)
+        if (!it->ders.empty()) return it->ders;
+    return {};
 }
 
 Gunluk::Toplam Gunluk::Toplamlar() const {

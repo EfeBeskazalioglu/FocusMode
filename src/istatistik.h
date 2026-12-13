@@ -18,6 +18,7 @@ struct CanliDurum {
     int calismaDk = 0, molaDk = 0, pomodoro = 0, kacma = 0, moladaGecenDk = 0;
     int kesintisizSn = 0, moladaGecenSn = 0;          // ilerleme cubuklari icin
     int pomodoroHedefDk = 0, molaHedefDk = 0, siradakiPomodoro = 1;
+    std::wstring ders;
 };
 
 // Tray ikonuna tiklayinca acilan Dear ImGui (DirectX 11) penceresi.
@@ -25,7 +26,8 @@ struct CanliDurum {
 class IstatistikPenceresi {
 public:
     struct Baglanti {
-        std::function<std::map<std::wstring, GunVerisi>()> veri;
+        std::function<std::vector<Kayit>()> kayitlar;
+        std::function<std::vector<std::wstring>()> dersler;   // ayarlardaki sira
         std::function<CanliDurum()> canli;
         std::function<void()> gunlukAc;
         std::function<void()> ayarlariAc;
@@ -47,6 +49,7 @@ private:
     void Ciz();
     void OzetSekmesi();
     void NotlarSekmesi();
+    void DerslerSekmesi();
     void Stil();
     void Fontlar();
 
@@ -69,6 +72,9 @@ private:
     ImFont* orta_ = nullptr;     // kart degerleri
     ImFont* buyuk_ = nullptr;    // "Bugun" suresi
     ImFont* etiket_ = nullptr;   // kucuk etiketler
-    std::map<std::wstring, GunVerisi> veri_;
+    std::vector<Kayit> kayitlar_;
+    std::map<std::wstring, GunVerisi> veri_;   // kayitlar_'in gunlere gore toplami
+    std::vector<std::wstring> dersler_;
+    int dersDonemi_ = 0;                        // 0: bu hafta, 1: son 30 gun, 2: tumu
     std::vector<Not> notlar_;
 };
