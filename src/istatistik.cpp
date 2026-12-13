@@ -13,6 +13,7 @@
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
+#include "arayuz.h"
 #include "masaustu.h"
 #include "util.h"
 
@@ -21,6 +22,8 @@
 #endif
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+Tema gTema;
 
 namespace {
 
@@ -96,25 +99,9 @@ ImVec4 Hex(uint32_t rgb, float a = 1.0f) {
     return ImVec4(((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f, a);
 }
 
-ImVec4 Karistir(const ImVec4& a, const ImVec4& b, float t) {
-    return ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t);
-}
-
-ImU32 Renk(const ImVec4& v, float alfa = -1.0f) {
-    ImVec4 c = v;
-    if (alfa >= 0.0f) c.w = alfa;
-    return ImGui::ColorConvertFloat4ToU32(c);
-}
-
 COLORREF RefRenk(const ImVec4& v) {
     return RGB((int)(v.x * 255.0f + 0.5f), (int)(v.y * 255.0f + 0.5f), (int)(v.z * 255.0f + 0.5f));
 }
-
-struct Tema {
-    bool koyu = false;
-    ImVec4 arka, kart, kenar, yazi, soluk, silik, vurgu, yesil, turuncu, domates, cubukArka;
-};
-Tema gTema;
 
 // Windows'un acik/koyu temasina ve vurgu rengine uyar
 Tema TemaOlustur() {
@@ -151,12 +138,6 @@ Tema TemaOlustur() {
 }
 
 // ------------------------------------------------------------------ Metin yardimcilari
-
-std::string U8(const std::wstring& w) { return util::Daralt(w); }
-
-void Yazi(const std::string& s) { ImGui::TextUnformatted(s.c_str()); }
-
-void RenkliYazi(const ImVec4& renk, const std::string& s) { ImGui::TextColored(renk, "%s", s.c_str()); }
 
 // Tablo hucresinde saga yasli metin
 void SagaYasli(const std::string& s, const ImVec4& renk) {
@@ -255,6 +236,8 @@ void IstatistikPenceresi::Kapat() {
     HWND h = hwnd_;
     hwnd_ = nullptr;
     govde_ = baslik_ = orta_ = buyuk_ = etiket_ = nullptr;
+    ayarSayfasi_ = false;
+    taslak_.reset();
     DestroyWindow(h);
     SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);   // pencere icin kullanilan bellegi birak
 }
@@ -367,6 +350,15 @@ void IstatistikPenceresi::Stil() {
     c[ImGuiCol_ScrollbarGrabHovered] = Karistir(T.kenar, T.soluk, 0.3f);
     c[ImGuiCol_ScrollbarGrabActive] = Karistir(T.kenar, T.soluk, 0.5f);
     c[ImGuiCol_NavHighlight] = T.vurgu;
+    // Girdi alanlari, onay kutulari, acilir listeler (ayarlar sayfasi)
+    c[ImGuiCol_FrameBg] = Karistir(T.kart, T.kenar, T.koyu ? 0.7f : 0.5f);
+    c[ImGuiCol_FrameBgHovered] = Karistir(T.kart, T.kenar, 1.0f);
+    c[ImGuiCol_FrameBgActive] = Karistir(T.kenar, T.vurgu, 0.15f);
+    c[ImGuiCol_CheckMark] = T.vurgu;
+    c[ImGuiCol_Header] = Karistir(T.kart, T.vurgu, 0.22f);
+    c[ImGuiCol_HeaderHovered] = Karistir(T.kart, T.vurgu, 0.12f);
+    c[ImGuiCol_HeaderActive] = Karistir(T.kart, T.vurgu, 0.28f);
+    c[ImGuiCol_TextSelectedBg] = Karistir(T.kart, T.vurgu, 0.40f);
     // Sekmeler: secili sekme kart renginde, ustunde vurgu renginde ince cizgi
     s.TabRounding = 6;
     c[ImGuiCol_Tab] = T.arka;
@@ -381,7 +373,7 @@ void IstatistikPenceresi::Stil() {
 void IstatistikPenceresi::Fontlar() {
     ImGuiIO& io = ImGui::GetIO();
     // Latin-1 + Latin Extended-A (ğ, ş, ı, İ...) + noktalama + yuvarlak isaret
-    static const ImWchar araliklar[] = {0x0020, 0x00FF, 0x0100, 0x017F, 0x2010, 0x2027, 0x25CF, 0x25CF, 0};
+    static const ImWchar araliklar[] = {0x0020, 0x00FF, 0x0100, 0x017F, 0x2010, 0x2027, 0x2190, 0x2193, 0x25CF, 0x25CF, 0};
     std::string klasor;
     PWSTR yol = nullptr;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_Fonts, 0, nullptr, &yol))) {
@@ -1292,14 +1284,22 @@ void IstatistikPenceresi::Ciz() {
     const Tema& T = gTema;
     const float o = olcek_;
     ImGuiIO& io = ImGui::GetIO();
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape)) kapat_ = true;
+    // Esc pencereyi kapatir; ayarlar sayfasinda kaydedilmemis degisiklik kaybolmasin diye kapatmaz
+    if (!ayarSayfasi_ && ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive()) kapat_ = true;
 
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(io.DisplaySize);
     ImGui::Begin("##ana", nullptr,
                  ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
                      ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
-                     ImGuiWindowFlags_NoBringToFrontOnFocus);
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollbar);
+
+    if (ayarSayfasi_) {
+        AyarSayfasi();
+        AyarAltSatir();
+        ImGui::End();
+        return;
+    }
 
     if (ImGui::BeginTabBar("##sekmeler")) {
         if (ImGui::BeginTabItem("Özet")) {
@@ -1332,7 +1332,10 @@ void IstatistikPenceresi::Ciz() {
     ImGui::SameLine();
     if (SadeDugme("Günlüğü aç")) b_.gunlukAc();
     ImGui::SameLine();
-    if (SadeDugme("Ayarlar")) b_.ayarlariAc();
+    if (SadeDugme("Ayarlar")) {
+        TaslakYukle();
+        ayarSayfasi_ = true;
+    }
     {
         std::string surum = std::string("v") + CALISMA_MODU_SURUM;
         ImVec2 ts = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, surum.c_str());

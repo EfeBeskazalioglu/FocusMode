@@ -21,9 +21,10 @@ add_library(imgui STATIC
   ${imgui_SOURCE_DIR}/imgui_draw.cpp
   ${imgui_SOURCE_DIR}/imgui_tables.cpp
   ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+  ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
   ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp
   ${imgui_SOURCE_DIR}/backends/imgui_impl_dx11.cpp)
-target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends ${imgui_SOURCE_DIR}/misc/cpp)
 target_compile_definitions(imgui PUBLIC UNICODE _UNICODE)
 
 add_executable(CalismaModu WIN32
@@ -34,6 +35,7 @@ add_executable(CalismaModu WIN32
   src/masaustu.cpp
   src/bildirim.cpp
   src/istatistik.cpp
+  src/ayarsayfasi.cpp
   src/notlar.cpp
   src/hizlinot.cpp
   src/derssecici.cpp
@@ -43,7 +45,7 @@ add_executable(CalismaModu WIN32
 target_compile_definitions(CalismaModu PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
   CALISMA_MODU_SURUM="${PROJECT_VERSION}")
 target_link_libraries(CalismaModu PRIVATE imgui d3d11 dxgi d3dcompiler user32 shell32 ole32 uuid
-  advapi32 gdi32 dwmapi shlwapi)
+  advapi32 gdi32 dwmapi shlwapi comdlg32)
 
 if(MSVC)
   target_compile_options(CalismaModu PRIVATE /utf-8 /W3 /permissive-)

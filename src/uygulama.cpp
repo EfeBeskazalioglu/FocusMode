@@ -36,30 +36,6 @@ enum Komut : UINT {
     K_DERS,
 };
 
-// "Win+F9" -> (MOD_WIN, VK_F9)
-bool TusCoz(const std::wstring& metin, UINT& mod, UINT& vk) {
-    mod = MOD_NOREPEAT;
-    vk = 0;
-    for (auto& parca : util::Bol(metin, L'+')) {
-        std::wstring p = util::Kucuk(util::Kirp(parca));
-        if (p == L"win") mod |= MOD_WIN;
-        else if (p == L"ctrl" || p == L"control") mod |= MOD_CONTROL;
-        else if (p == L"alt") mod |= MOD_ALT;
-        else if (p == L"shift") mod |= MOD_SHIFT;
-        else if (p.size() >= 2 && p[0] == L'f' && iswdigit(p[1])) {
-            int n = _wtoi(p.c_str() + 1);
-            if (n >= 1 && n <= 24) vk = VK_F1 + n - 1;
-        } else if (p.size() == 1 && iswalnum(p[0])) vk = towupper(p[0]);
-        else if (p == L"pause") vk = VK_PAUSE;
-        else if (p == L"scrolllock") vk = VK_SCROLL;
-        else if (p == L"insert") vk = VK_INSERT;
-        else if (p == L"home") vk = VK_HOME;
-        else if (p == L"end") vk = VK_END;
-        else return false;
-    }
-    return vk != 0;
-}
-
 // Tray icin yuvarlak ikon (calisirken yesil, molada turuncu, kapaliyken gri halka)
 HICON DaireIkonu(COLORREF renk, bool halka) {
     int s = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
@@ -160,7 +136,13 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu) {
     b.dersler = [this] { return ayar_.dersler; };
     b.canli = [this] { return Canli(); };
     b.gunlukAc = [this] { masaustu::Calistir(gunluk_.Dosya()); };
-    b.ayarlariAc = [this] { masaustu::Calistir(L"notepad.exe", L"\"" + ayarYolu_ + L"\""); };
+    b.ayarlar = [this] { return ayar_; };
+    b.ayarlariKaydet = [this](const Ayarlar& a) { return AyarlariKaydet(a); };
+    b.otomatikAcik = [this] { return OtomatikBaslatmaAcik(); };
+    b.otomatikAyarla = [this](bool acik) {
+        if (acik != OtomatikBaslatmaAcik()) OtomatikBaslatmaDegistir();
+    };
+    b.iniAc = [this] { masaustu::Calistir(L"notepad.exe", L"\"" + ayarYolu_ + L"\""); };
     istatistik_.Ayarla(inst, ikonCalisma_, std::move(b));
 
     AyarlariYukle(true);
@@ -232,7 +214,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
                 case K_BITIR: CalismaBitir(); break;
                 case K_NOT: HizliNot(); break;
                 case K_DERS: DersSec(); break;
-                case K_AYAR_AC: masaustu::Calistir(L"notepad.exe", L"\"" + ayarYolu_ + L"\""); break;
+                case K_AYAR_AC: istatistik_.AyarlariAc(); break;
                 case K_AYAR_YENILE: AyarlariYukle(false); break;
                 case K_GUNLUK_AC: masaustu::Calistir(gunluk_.Dosya()); break;
                 case K_OTOMATIK: OtomatikBaslatmaDegistir(); break;
@@ -839,7 +821,7 @@ void Uygulama::MenuGoster() {
     AppendMenuW(m, MF_STRING, K_NOT, (L"Hızlı not\t" + ayar_.notTusu).c_str());
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(m, MF_STRING, K_GUNLUK_AC, L"Günlük dosyasını aç");
-    AppendMenuW(m, MF_STRING, K_AYAR_AC, L"Ayarları aç");
+    AppendMenuW(m, MF_STRING, K_AYAR_AC, L"Ayarlar…");
     AppendMenuW(m, MF_STRING, K_AYAR_YENILE, L"Ayarları yeniden yükle");
     AppendMenuW(m, MF_STRING | (OtomatikBaslatmaAcik() ? MF_CHECKED : 0), K_OTOMATIK, L"Windows açılınca başlat");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
@@ -854,7 +836,13 @@ void Uygulama::MenuGoster() {
     DestroyMenu(m);
 }
 
-void Uygulama::AyarlariYukle(bool ilk) {
+// Ayarlar sayfasindan: INI'yi yeniden yazip yukler; sorunlari dondurur
+std::vector<std::wstring> Uygulama::AyarlariKaydet(const Ayarlar& yeni) {
+    if (!AyarDosyasiniYaz(ayarYolu_, yeni)) return {L"Ayar dosyası yazılamadı: " + ayarYolu_};
+    return AyarlariYukle(false, true);
+}
+
+std::vector<std::wstring> Uygulama::AyarlariYukle(bool ilk, bool sessiz) {
     std::vector<std::wstring> uyarilar;
     Ayarlar yeni;
     AyarDosyasiniOku(ayarYolu_, yeni, uyarilar);
@@ -875,10 +863,11 @@ void Uygulama::AyarlariYukle(bool ilk) {
         for (size_t i = 0; i < uyarilar.size() && i < 4; i++) m += L"\n• " + uyarilar[i];
         bildirim_.Goster(m, 10000);
     } else if (!ilk) {
-        bildirim_.Goster(L"Ayarlar yeniden yüklendi.");
+        bildirim_.Goster(sessiz ? L"Ayarlar kaydedildi." : L"Ayarlar yeniden yüklendi.");
     }
     if (aktif_) TrayGuncelle();
     istatistik_.VeriYenile();
+    return uyarilar;
 }
 
 void Uygulama::KisayollariKaydet(std::wstring& uyari) {
@@ -895,8 +884,8 @@ void Uygulama::KisayollariKaydet(std::wstring& uyari) {
                  {KISAYOL_NOT, &ayar_.notTusu}};
     std::wstring sorunlu;
     for (auto& k : liste) {
-        UINT mod = 0, vk = 0;
-        if (!TusCoz(*k.tus, mod, vk) || !RegisterHotKey(hwnd_, k.id, mod, vk))
+        unsigned mod = 0, vk = 0;
+        if (!KisayolCoz(*k.tus, mod, vk) || !RegisterHotKey(hwnd_, k.id, mod, vk))
             sorunlu += (sorunlu.empty() ? L"" : L", ") + *k.tus;
     }
     if (!sorunlu.empty()) uyari = L"Kısayol kullanılamıyor (başka bir program kullanıyor olabilir): " + sorunlu;

@@ -6,117 +6,39 @@
 
 namespace {
 
-const char* VARSAYILAN_INI = R"INI(; Çalışma Modu ayarları
-; Değiştirdikten sonra tray menüsünden "Ayarları yeniden yükle" de.
-; ; veya # ile başlayan satırlar açıklamadır.
-
-[Kisayollar]
-; Örnekler: Win+F9, Ctrl+Win+F9, Ctrl+Alt+K
-; Win+F11 kullanma: Windows'ta Xbox modunu açıyor.
-baslat = Win+F9
-bitir = Win+F10
-mola = Win+F12
-; Hızlı not kutusu: aklına takılanı yaz, molada önüne gelsin
-not = Win+F8
-
-[Masaustu]
-; claude : Claude hangi masaüstünde açıksa oraya geç (Claude kapalıysa bulunduğun yerde kal)
-; mevcut : bulunduğun masaüstünde kal
-; sabit  : her zaman calisma_masaustu'ne geç, bitince ev_masaustu'ne dön
-mod = claude
-calisma_masaustu = 2
-ev_masaustu = 1
-
-[Uygulamalar]
-claude_ac = evet
-claude_appid = Claude_pzs8sxrjxfjjc!Claude
-tarayici_ac = evet
-tarayici_exe = C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe
-; Boş bırakırsan yeni sekme açılır
-tarayici_url =
-ikonlari_gizle = evet
-steam_kapat = evet
-steam_exe = C:\Program Files (x86)\Steam\steam.exe
-
-[Pomodoro]
-; 0 yazarsan o özellik kapanır
-mola_oneri_dk = 25
-mola_oneri_tekrar_dk = 5
-mola_dk = 5
-mola_hatirlatma_dk = 5
-uzun_mola_her = 4
-uzun_mola_dk = 20
-pomodoro_min_dk = 20
-hareketsiz_soru_dk = 30
-
-[Dersler]
-; Win+F9'a basınca ne çalıştığını seçersin; istatistikler derse göre ayrılır.
-; Her ders için bir "ders =" satırı yaz (en fazla 9 tanesi rakamla seçilir).
-; Hiç ders yoksa seçim kutusu açılmaz, oturum etiketsiz başlar.
-; ders = Matematik
-; ders = Fizik
-
-[Gunluk]
-; Çalışma günlüğü (CSV). Boş bırakırsan exe'nin yanındaki calisma_gunlugu.csv kullanılır.
-; Birden fazla bilgisayarda aynı günlüğü kullanmak için senkronize bir klasör ver.
-; %USERPROFILE% gibi değişkenler kullanılabilir.
-dosya =
-
-[Engelleme]
-; Uyarıdan sonra bu kadar saniye içinde tekrar açarsan izin verilir
-tekrar_suresi_sn = 60
-; İzin verilince kaç dakika rahat bırakılsın
-izin_dk = 10
-tarayicilar = brave.exe, msedge.exe, chrome.exe, firefox.exe, opera.exe
-
-; Oyun sayılmayacak programlar (exe yolunda geçen parça). Birden fazla "yol =" satırı yazılabilir.
-[Haric]
-yol = \wallpaper_engine\
-
-; Uygulama kuralları
-;   exe    = exe adları (virgülle)
-;   yol    = exe yolunda geçen parça
-;   baslik = pencere başlığı için regex (büyük/küçük harf duyarsız)
-; Verilen koşulların hepsi tutarsa pencere engellenir.
-[Uygulama: Steam]
-exe = steam.exe, steamwebhelper.exe
-
-[Uygulama: Steam oyunu]
-yol = \steamapps\common\
-
-[Uygulama: Epic]
-yol = \Epic Games\
-
-[Uygulama: Riot]
-yol = \Riot Games\
-
-[Uygulama: Battle.net]
-yol = \Battle.net\
-
-[Uygulama: BlueStacks]
-exe = HD-Player.exe, BlueStacks X.exe
-
-[Uygulama: Minecraft]
-exe = Minecraft.exe, MinecraftLauncher.exe, CurseForge.exe
-
-[Uygulama: Minecraft]
-exe = javaw.exe
-baslik = minecraft
-
-; Site kuralları: tarayıcı sekme başlığında aranan regex
-; (Başlığında "Claude" geçen sekmeler hiçbir zaman engellenmez.)
-[Site: Twitch]
-baslik = \btwitch\b
-
-[Site: Reddit]
-baslik = \breddit\b
-
-[Site: X]
-baslik = \s/\sX(?:\sand \d+ more pages?)?(?:\s-\s|$)
-
-[Site: Instagram]
-baslik = \binstagram\b
-)INI";
+// Ilk calistirmada yazilan kurallar
+Ayarlar VarsayilanAyarlar() {
+    Ayarlar a;
+    a.tarayicilar = {L"brave.exe", L"msedge.exe", L"chrome.exe", L"firefox.exe", L"opera.exe"};
+    a.haricYollar = {L"\\wallpaper_engine\\"};
+    auto uyg = [&](const wchar_t* ad, std::vector<std::wstring> exeler, const wchar_t* yol, const wchar_t* baslik) {
+        UygulamaKurali k;
+        k.ad = ad;
+        k.exeler = std::move(exeler);
+        k.yol = yol;
+        k.baslikDesen = baslik;
+        a.uygulamalar.push_back(std::move(k));
+    };
+    uyg(L"Steam", {L"steam.exe", L"steamwebhelper.exe"}, L"", L"");
+    uyg(L"Steam oyunu", {}, L"\\steamapps\\common\\", L"");
+    uyg(L"Epic", {}, L"\\Epic Games\\", L"");
+    uyg(L"Riot", {}, L"\\Riot Games\\", L"");
+    uyg(L"Battle.net", {}, L"\\Battle.net\\", L"");
+    uyg(L"BlueStacks", {L"HD-Player.exe", L"BlueStacks X.exe"}, L"", L"");
+    uyg(L"Minecraft", {L"Minecraft.exe", L"MinecraftLauncher.exe", L"CurseForge.exe"}, L"", L"");
+    uyg(L"Minecraft", {L"javaw.exe"}, L"", L"minecraft");
+    auto site = [&](const wchar_t* ad, const wchar_t* desen) {
+        SiteKurali k;
+        k.ad = ad;
+        k.baslikDesen = desen;
+        a.siteler.push_back(std::move(k));
+    };
+    site(L"Twitch", L"\\btwitch\\b");
+    site(L"Reddit", L"\\breddit\\b");
+    site(L"X", L"\\s/\\sX(?:\\sand \\d+ more pages?)?(?:\\s-\\s|$)");
+    site(L"Instagram", L"\\binstagram\\b");
+    return a;
+}
 
 bool Mantiksal(const std::wstring& s, bool varsayilan) {
     std::wstring k = util::Kucuk(util::Kirp(s));
@@ -136,7 +58,7 @@ std::wstring VarsayilanAyarYolu() { return util::ExeKlasoru() + L"\\calisma_modu
 
 bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::wstring>& uyarilar) {
     if (!util::DosyaVar(yol)) {
-        if (!util::DosyaYaz(yol, util::Genislet(VARSAYILAN_INI), true))
+        if (!util::DosyaYaz(yol, AyarMetni(VarsayilanAyarlar()), true))
             uyarilar.push_back(L"Ayar dosyası oluşturulamadı: " + yol);
     }
     std::wstring icerik;
@@ -145,7 +67,11 @@ bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::w
         ayar = Ayarlar{};
         return false;
     }
+    ayar = AyarMetniniCoz(icerik, uyarilar);
+    return true;
+}
 
+Ayarlar AyarMetniniCoz(const std::wstring& icerik, std::vector<std::wstring>& uyarilar) {
     Ayarlar a;
     std::map<std::wstring, std::wstring> degerler;   // "bolum.anahtar" -> deger
     enum class Tur { Genel, Uygulama, Site } tur = Tur::Genel;
@@ -191,6 +117,7 @@ bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::w
             } else if (anahtar == L"yol") {
                 k.yol = deger;
             } else if (anahtar == L"baslik" && !deger.empty()) {
+                k.baslikDesen = deger;
                 try {
                     k.baslik = Derle(deger);
                     k.baslikVar = true;
@@ -201,7 +128,7 @@ bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::w
         } else if (tur == Tur::Site) {
             if (anahtar == L"baslik" && !deger.empty()) {
                 try {
-                    a.siteler.push_back(SiteKurali{siteAdi, Derle(deger)});
+                    a.siteler.push_back(SiteKurali{siteAdi, deger, Derle(deger)});
                 } catch (const std::regex_error&) {
                     uyarilar.push_back(L"Geçersiz site regex'i: " + siteAdi);
                 }
@@ -274,6 +201,159 @@ bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::w
     if (a.calismaMasaustu < 1) a.calismaMasaustu = 1;
     if (a.evMasaustu < 1) a.evMasaustu = 1;
 
-    ayar = std::move(a);
-    return true;
+    return a;
+}
+
+namespace {
+
+std::wstring Evet(bool b) { return b ? L"evet" : L"hayir"; }
+
+std::wstring Birlestir(const std::vector<std::wstring>& liste) {
+    std::wstring s;
+    for (const auto& x : liste) s += (s.empty() ? L"" : L", ") + x;
+    return s;
+}
+
+// Deger satir sonu icermesin (INI tek satirlik)
+std::wstring Tek(std::wstring s) {
+    for (wchar_t& c : s)
+        if (c == L'\r' || c == L'\n') c = L' ';
+    return util::Kirp(s);
+}
+
+}  // namespace
+
+std::wstring AyarMetni(const Ayarlar& a) {
+    std::wstring m;
+    auto satir = [&](const std::wstring& s) { m += s + L"\n"; };
+    auto deger = [&](const wchar_t* anahtar, const std::wstring& v) {
+        std::wstring t = Tek(v);
+        m += std::wstring(anahtar) + (t.empty() ? L" =" : L" = " + t) + L"\n";
+    };
+    auto sayi = [&](const wchar_t* anahtar, int v) { deger(anahtar, std::to_wstring(v)); };
+
+    satir(L"; Çalışma Modu ayarları");
+    satir(L"; İstatistik penceresindeki Ayarlar sayfasından düzenleyebilirsin. Elle değiştirirsen");
+    satir(L"; tray menüsünden \"Ayarları yeniden yükle\" de.");
+    satir(L"; ; veya # ile başlayan satırlar açıklamadır.");
+    satir(L"");
+    satir(L"[Kisayollar]");
+    satir(L"; Örnekler: Win+F9, Ctrl+Win+F9, Ctrl+Alt+K");
+    satir(L"; Win+F11 kullanma: Windows'ta Xbox modunu açıyor.");
+    deger(L"baslat", a.baslatTusu);
+    deger(L"bitir", a.bitirTusu);
+    deger(L"mola", a.molaTusu);
+    satir(L"; Hızlı not kutusu: aklına takılanı yaz, molada önüne gelsin");
+    deger(L"not", a.notTusu);
+    satir(L"");
+    satir(L"[Masaustu]");
+    satir(L"; claude : Claude hangi masaüstünde açıksa oraya geç (Claude kapalıysa bulunduğun yerde kal)");
+    satir(L"; mevcut : bulunduğun masaüstünde kal");
+    satir(L"; sabit  : her zaman calisma_masaustu'ne geç, bitince ev_masaustu'ne dön");
+    deger(L"mod", a.masaustuModu);
+    sayi(L"calisma_masaustu", a.calismaMasaustu);
+    sayi(L"ev_masaustu", a.evMasaustu);
+    satir(L"");
+    satir(L"[Uygulamalar]");
+    deger(L"claude_ac", Evet(a.claudeAc));
+    deger(L"claude_appid", a.claudeAppId);
+    deger(L"tarayici_ac", Evet(a.tarayiciAc));
+    deger(L"tarayici_exe", a.tarayiciExe);
+    satir(L"; Boş bırakırsan yeni sekme açılır");
+    deger(L"tarayici_url", a.tarayiciUrl);
+    deger(L"ikonlari_gizle", Evet(a.ikonlariGizle));
+    deger(L"steam_kapat", Evet(a.steamKapat));
+    deger(L"steam_exe", a.steamExe);
+    satir(L"");
+    satir(L"[Pomodoro]");
+    satir(L"; 0 yazarsan o özellik kapanır");
+    sayi(L"mola_oneri_dk", a.molaOneriDk);
+    sayi(L"mola_oneri_tekrar_dk", a.molaOneriTekrarDk);
+    sayi(L"mola_dk", a.molaDk);
+    sayi(L"mola_hatirlatma_dk", a.molaHatirlatmaDk);
+    sayi(L"uzun_mola_her", a.uzunMolaHer);
+    sayi(L"uzun_mola_dk", a.uzunMolaDk);
+    sayi(L"pomodoro_min_dk", a.pomodoroMinDk);
+    sayi(L"hareketsiz_soru_dk", a.hareketsizSoruDk);
+    satir(L"");
+    satir(L"[Dersler]");
+    satir(L"; Win+F9'a basınca ne çalıştığını seçersin; istatistikler derse göre ayrılır.");
+    satir(L"; Her ders için bir \"ders =\" satırı yaz (en fazla 9 tanesi rakamla seçilir).");
+    satir(L"; Hiç ders yoksa seçim kutusu açılmaz, oturum etiketsiz başlar.");
+    if (a.dersler.empty()) {
+        satir(L"; ders = Matematik");
+        satir(L"; ders = Fizik");
+    }
+    for (const auto& d : a.dersler)
+        if (!Tek(d).empty()) deger(L"ders", d);
+    satir(L"");
+    satir(L"[Gunluk]");
+    satir(L"; Çalışma günlüğü (CSV). Boş bırakırsan exe'nin yanındaki calisma_gunlugu.csv kullanılır.");
+    satir(L"; Birden fazla bilgisayarda aynı günlüğü kullanmak için senkronize bir klasör ver.");
+    satir(L"; %USERPROFILE% gibi değişkenler kullanılabilir.");
+    deger(L"dosya", a.gunlukDosyasi);
+    satir(L"");
+    satir(L"[Engelleme]");
+    satir(L"; Uyarıdan sonra bu kadar saniye içinde tekrar açarsan izin verilir");
+    sayi(L"tekrar_suresi_sn", a.tekrarSuresiSn);
+    satir(L"; İzin verilince kaç dakika rahat bırakılsın");
+    sayi(L"izin_dk", a.izinDk);
+    deger(L"tarayicilar", Birlestir(a.tarayicilar));
+    satir(L"");
+    satir(L"; Oyun sayılmayacak programlar (exe yolunda geçen parça). Birden fazla \"yol =\" satırı yazılabilir.");
+    satir(L"[Haric]");
+    for (const auto& y : a.haricYollar)
+        if (!Tek(y).empty()) deger(L"yol", y);
+    satir(L"");
+    satir(L"; Uygulama kuralları");
+    satir(L";   exe    = exe adları (virgülle)");
+    satir(L";   yol    = exe yolunda geçen parça");
+    satir(L";   baslik = pencere başlığı için regex (büyük/küçük harf duyarsız)");
+    satir(L"; Verilen koşulların hepsi tutarsa pencere engellenir.");
+    if (a.uygulamalar.empty()) satir(L"");
+    for (const auto& k : a.uygulamalar) {
+        satir(L"[Uygulama: " + Tek(k.ad) + L"]");
+        if (!k.exeler.empty()) deger(L"exe", Birlestir(k.exeler));
+        if (!Tek(k.yol).empty()) deger(L"yol", k.yol);
+        if (!Tek(k.baslikDesen).empty()) deger(L"baslik", k.baslikDesen);
+        satir(L"");
+    }
+    satir(L"; Site kuralları: tarayıcı sekme başlığında aranan regex");
+    satir(L"; (Başlığında \"Claude\" geçen sekmeler hiçbir zaman engellenmez.)");
+    for (const auto& k : a.siteler) {
+        satir(L"[Site: " + Tek(k.ad) + L"]");
+        deger(L"baslik", k.baslikDesen);
+        satir(L"");
+    }
+    return m;
+}
+
+bool AyarDosyasiniYaz(const std::wstring& yol, const Ayarlar& ayar) {
+    if (util::DosyaVar(yol)) CopyFileW(yol.c_str(), (yol + L".bak").c_str(), FALSE);
+    return util::DosyaYaz(yol, AyarMetni(ayar), true);
+}
+
+bool KisayolCoz(const std::wstring& metin, unsigned& mod, unsigned& vk) {
+    mod = MOD_NOREPEAT;
+    vk = 0;
+    for (auto& parca : util::Bol(metin, L'+')) {
+        std::wstring p = util::Kucuk(util::Kirp(parca));
+        if (p == L"win") mod |= MOD_WIN;
+        else if (p == L"ctrl" || p == L"control") mod |= MOD_CONTROL;
+        else if (p == L"alt") mod |= MOD_ALT;
+        else if (p == L"shift") mod |= MOD_SHIFT;
+        else if (vk) return false;   // ikinci tus
+        else if (p.size() >= 2 && p[0] == L'f' && iswdigit(p[1])) {
+            int n = _wtoi(p.c_str() + 1);
+            if (n >= 1 && n <= 24) vk = VK_F1 + n - 1;
+            else return false;
+        } else if (p.size() == 1 && iswalnum(p[0]) && p[0] < 128) vk = towupper(p[0]);
+        else if (p == L"pause") vk = VK_PAUSE;
+        else if (p == L"scrolllock") vk = VK_SCROLL;
+        else if (p == L"insert") vk = VK_INSERT;
+        else if (p == L"home") vk = VK_HOME;
+        else if (p == L"end") vk = VK_END;
+        else return false;
+    }
+    return vk != 0;
 }

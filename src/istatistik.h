@@ -3,14 +3,17 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "ayarlar.h"
 #include "gunluk.h"
 #include "notlar.h"
 
 struct ImFont;
 struct ImVec4;
+struct AyarTaslagi;   // ayarsayfasi.cpp
 
 // Acik oturumun anlik durumu (istatistik penceresinde bugune eklenir)
 struct CanliDurum {
@@ -30,7 +33,12 @@ public:
         std::function<std::vector<std::wstring>()> dersler;   // ayarlardaki sira
         std::function<CanliDurum()> canli;
         std::function<void()> gunlukAc;
-        std::function<void()> ayarlariAc;
+        // Ayarlar sayfasi
+        std::function<Ayarlar()> ayarlar;
+        std::function<std::vector<std::wstring>(const Ayarlar&)> ayarlariKaydet;   // uyarilari dondurur
+        std::function<bool()> otomatikAcik;
+        std::function<void(bool)> otomatikAyarla;
+        std::function<void()> iniAc;
         std::function<std::vector<Not>()> notlar;
         std::function<void(const Not&)> notSil;
         std::function<std::wstring()> notTusu;
@@ -38,6 +46,7 @@ public:
 
     void Ayarla(HINSTANCE inst, HICON ikon, Baglanti b);
     void Ac();
+    void AyarlariAc();   // pencereyi acip Ayarlar sayfasina gecer
     bool Acik() const { return hwnd_ != nullptr; }
     HWND Pencere() const { return hwnd_; }
     void Kare();
@@ -51,6 +60,10 @@ private:
     void NotlarSekmesi();
     void DerslerSekmesi();
     void TakvimSekmesi();
+    void AyarSayfasi();   // ayarsayfasi.cpp
+    void AyarAltSatir();
+    void TaslakYukle();
+    void AyarlariKaydet();
     void Stil();
     void Fontlar();
 
@@ -81,4 +94,6 @@ private:
     bool takvimEtiketsiz_ = false;              // filtre: etiketsiz oturumlar
     std::wstring takvimDers_;
     std::vector<Not> notlar_;
+    bool ayarSayfasi_ = false;
+    std::shared_ptr<AyarTaslagi> taslak_;
 };

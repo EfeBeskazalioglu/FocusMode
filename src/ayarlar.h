@@ -9,12 +9,14 @@ struct UygulamaKurali {
     std::vector<std::wstring> exeler;
     std::wstring yol;
     bool baslikVar = false;
+    std::wstring baslikDesen;   // INI'deki ham regex metni
     std::wregex baslik;
 };
 
 // Engellenecek bir site: tarayici sekme basligi icin regex
 struct SiteKurali {
     std::wstring ad;
+    std::wstring baslikDesen;   // INI'deki ham regex metni
     std::wregex baslik;
 };
 
@@ -69,3 +71,15 @@ std::wstring VarsayilanAyarYolu();   // exe'nin yanindaki calisma_modu.ini
 
 // Dosya yoksa varsayilan ayarlarla olusturur. Sorunlu satirlar 'uyarilar'a eklenir.
 bool AyarDosyasiniOku(const std::wstring& yol, Ayarlar& ayar, std::vector<std::wstring>& uyarilar);
+
+// INI metnini cozer (dosyaya dokunmaz)
+Ayarlar AyarMetniniCoz(const std::wstring& icerik, std::vector<std::wstring>& uyarilar);
+
+// Ayarlari aciklamalariyla birlikte INI metnine cevirir (varsayilan dosyayla ayni bicim)
+std::wstring AyarMetni(const Ayarlar& ayar);
+
+// INI'yi yeniden yazar; eski dosya yol + ".bak" olarak saklanir
+bool AyarDosyasiniYaz(const std::wstring& yol, const Ayarlar& ayar);
+
+// Kisayol metni ("Ctrl+Win+F9") -> RegisterHotKey degerleri. Gecersizse false.
+bool KisayolCoz(const std::wstring& metin, unsigned& mod, unsigned& vk);

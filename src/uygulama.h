@@ -64,7 +64,8 @@ private:
     void TrayEkle();
     void TrayGuncelle();
     void MenuGoster();
-    void AyarlariYukle(bool ilk);
+    std::vector<std::wstring> AyarlariYukle(bool ilk, bool sessiz = false);
+    std::vector<std::wstring> AyarlariKaydet(const Ayarlar& yeni);
     void KisayollariKaydet(std::wstring& uyari);
     bool OtomatikBaslatmaAcik() const;
     void OtomatikBaslatmaDegistir();
