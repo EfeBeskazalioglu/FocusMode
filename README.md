@@ -18,7 +18,7 @@ Windows için küçük bir odaklanma aracı: pomodoro, mola hatırlatmaları, di
 - **Hızlı not:** Çalışırken aklına başka bir şey gelirse (bir site, bir soru) sekme açmak yerine küçük kutuya yaz. Notlar molada bildirimde önüne gelir, hepsi istatistik penceresinin **Notlar** sekmesinde durur. Dosya: günlüğün yanında `calisma_notlari.<BILGISAYAR>.txt`.
 - **Ders etiketi:** Ayarlara ders listeni yazarsan `Win + F9` küçük bir seçim kutusu açar: `1`-`9` ders seçer, `0` etiketsiz, `Esc` vazgeçer. Çalışırken tray menüsündeki **Dersi değiştir** ile geçebilirsin; o ana kadarki süre eski dersin kaydı olarak yazılır.
 - **Günlük ve istatistik:** Her oturum bir CSV'ye yazılır. Tray ikonuna tıklayınca istatistik penceresi açılır:
-  - **Özet:** bugün, bu hafta, son 14 günün grafiği ve gün gün liste.
+  - **Özet:** bugün, bu hafta, son 14 günün grafiği ve gün gün liste. Listede bir güne tıklayınca o günün oturumları açılır: başlangıç, süre, pomodoro ve ders düzeltilebilir, oturum silinebilir. **+ Oturum ekle** ile bilgisayarsız çalıştığın bir süreyi de yazabilirsin.
   - **Dersler:** bu hafta / son 30 gün / tümü için ders başına süre ve en son ne zaman çalışıldığı.
   - **Takvim:** son 12 ayın ısı haritası (GitHub tarzı), ders filtresi ve yıl özeti.
   - **Notlar:** hızlı notların hepsi.
@@ -65,6 +65,7 @@ Denerken gerçek ayar ve günlüğe dokunmamak için ayrı bir ayar dosyası ver
 | `src/uygulama.*` | Tray, kısayollar, oturum/mola durumu, soft-block |
 | `src/istatistik.*` | Dear ImGui + DirectX 11 istatistik penceresi (Özet, Dersler, Takvim, Notlar) |
 | `src/ayarsayfasi.cpp` | İstatistik penceresindeki Ayarlar sayfası |
+| `src/gunduzenle.cpp` | Bir günün oturumlarını düzeltme / silme / ekleme penceresi |
 | `src/arayuz.h` | Pencere ve ayar sayfasının paylaştığı tema ve metin yardımcıları |
 | `src/derssecici.*` | Çalışmaya başlarken açılan ders seçim kutusu |
 | `src/guncelleme.*` | GitHub'da yeni sürüm denetimi ve indirme (WinHTTP) |

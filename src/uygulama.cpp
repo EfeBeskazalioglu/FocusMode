@@ -143,6 +143,17 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
     b.otomatikAyarla = [this](bool acik) {
         if (acik != OtomatikBaslatmaAcik()) OtomatikBaslatmaDegistir();
     };
+    b.kayitDuzenle = [this](const std::vector<Kayit>& silinen, const std::vector<std::pair<Kayit, Kayit>>& degisen,
+                            const std::vector<OturumKaydi>& eklenen, std::wstring& hata) {
+        if (!gunluk_.Duzenle(silinen, degisen, eklenen, hata)) return false;
+        if (aktif_) {   // tray'deki "bugun" toplami acik oturumdan oncesini onbellekte tutuyor
+            Gunluk::Toplam t = gunluk_.Toplamlar();
+            bugunOnceki_ = t.bugun;
+            bugunPomodoroOnceki_ = t.pomodoro;
+            TrayGuncelle();
+        }
+        return true;
+    };
     b.iniAc = [this] { masaustu::Calistir(L"notepad.exe", L"\"" + ayarYolu_ + L"\""); };
     istatistik_.Ayarla(inst, ikonCalisma_, std::move(b));
 

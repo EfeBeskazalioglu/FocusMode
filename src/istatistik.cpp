@@ -11,6 +11,7 @@
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui.h"
+#include "imgui_internal.h"   // TableGetHoveredRow
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include "arayuz.h"
@@ -238,6 +239,8 @@ void IstatistikPenceresi::Kapat() {
     govde_ = baslik_ = orta_ = buyuk_ = etiket_ = nullptr;
     ayarSayfasi_ = false;
     taslak_.reset();
+    gun_.reset();
+    gunAcilacak_ = false;
     DestroyWindow(h);
     SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);   // pencere icin kullanilan bellegi birak
 }
@@ -693,6 +696,21 @@ void IstatistikPenceresi::OzetSekmesi() {
         ImGui::PushFont(baslik_);
         Yazi("Günler");
         ImGui::PopFont();
+        {
+            // Sagda: gecmise oturum ekleme (bilgisayarsiz calisilan sure vb.)
+            const char* ekle = "+ Oturum ekle";
+            ImGui::PushFont(etiket_);
+            float w = ImGui::CalcTextSize(ekle).x;
+            ImVec2 bmin = ImGui::GetItemRectMin(), bsize = ImGui::GetItemRectSize();
+            ImVec2 geri = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos(ImVec2(bmin.x + ImGui::GetContentRegionAvail().x - w,
+                                             bmin.y + (bsize.y - ImGui::GetTextLineHeight()) / 2));
+            ImGui::PushStyleColor(ImGuiCol_TextLink, T.vurgu);
+            if (ImGui::TextLink(ekle)) GunDuzenleAc(bugun);
+            ImGui::PopStyleColor();
+            ImGui::PopFont();
+            ImGui::SetCursorScreenPos(geri);
+        }
         ImGuiTableFlags tf = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
         if (ImGui::BeginTable("gunler", 5, tf, ImVec2(0, ImGui::GetContentRegionAvail().y))) {
             ImGui::TableSetupScrollFreeze(0, 1);
@@ -715,6 +733,8 @@ void IstatistikPenceresi::OzetSekmesi() {
             }
             ImGui::PopFont();
 
+            bool tabloUzerinde = ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered();
+            std::wstring tiklanan;
             for (auto it = veri.rbegin(); it != veri.rend(); ++it) {
                 const GunVerisi& g = it->second;
                 if (g.dk == 0 && g.pomo == 0) continue;
@@ -734,6 +754,12 @@ void IstatistikPenceresi::OzetSekmesi() {
 
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
+                // Satirin tamami tiklanabilir: o gunun oturumlarini duzenle
+                if (tabloUzerinde && ImGui::TableGetRowIndex() == ImGui::TableGetHoveredRow()) {
+                    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, Renk(Karistir(T.kart, T.vurgu, 0.10f)));
+                    ImGui::SetTooltip("Bu günün oturumlarını düzenle");
+                    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) tiklanan = it->first;
+                }
                 if (bugunMu) ImGui::PushFont(baslik_);
                 RenkliYazi(bugunMu ? T.yesil : T.yazi, tarih);
                 if (bugunMu) ImGui::PopFont();
@@ -747,6 +773,7 @@ void IstatistikPenceresi::OzetSekmesi() {
                 SagaYasli(g.kacma ? std::to_string(g.kacma) : "—", g.kacma ? T.soluk : T.silik);
             }
             ImGui::EndTable();
+            if (!tiklanan.empty()) GunDuzenleAc(tiklanan);
         }
     }
     KartBitir();
@@ -1285,7 +1312,8 @@ void IstatistikPenceresi::Ciz() {
     const float o = olcek_;
     ImGuiIO& io = ImGui::GetIO();
     // Esc pencereyi kapatir; ayarlar sayfasinda kaydedilmemis degisiklik kaybolmasin diye kapatmaz
-    if (!ayarSayfasi_ && ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive()) kapat_ = true;
+    // (Gunu duzenle penceresi aciksa Esc onu kapatir)
+    if (!ayarSayfasi_ && !gun_ && ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive()) kapat_ = true;
 
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -1337,6 +1365,7 @@ void IstatistikPenceresi::Ciz() {
         ayarSayfasi_ = true;
     }
     {
+        GunDuzenle();   // acik degilse bir sey cizmez
         std::string surum = std::string("v") + CALISMA_MODU_SURUM;
         ImVec2 ts = etiket_->CalcTextSizeA(etiket_->FontSize, FLT_MAX, 0.0f, surum.c_str());
         ImVec2 bmin = ImGui::GetItemRectMin(), bsize = ImGui::GetItemRectSize();

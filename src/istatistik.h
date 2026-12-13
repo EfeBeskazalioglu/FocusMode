@@ -14,6 +14,7 @@
 struct ImFont;
 struct ImVec4;
 struct AyarTaslagi;   // ayarsayfasi.cpp
+struct GunTaslagi;    // gunduzenle.cpp
 
 // Acik oturumun anlik durumu (istatistik penceresinde bugune eklenir)
 struct CanliDurum {
@@ -39,6 +40,10 @@ public:
         std::function<bool()> otomatikAcik;
         std::function<void(bool)> otomatikAyarla;
         std::function<void()> iniAc;
+        // Gunu duzenle: kayitlari sil/degistir, yenilerini ekle. Basarisizsa hata doldurulur.
+        std::function<bool(const std::vector<Kayit>&, const std::vector<std::pair<Kayit, Kayit>>&,
+                           const std::vector<OturumKaydi>&, std::wstring&)>
+            kayitDuzenle;
         std::function<std::vector<Not>()> notlar;
         std::function<void(const Not&)> notSil;
         std::function<std::wstring()> notTusu;
@@ -64,6 +69,8 @@ private:
     void AyarAltSatir();
     void TaslakYukle();
     void AyarlariKaydet();
+    void GunDuzenleAc(const std::wstring& tarih, bool ac = true);   // gunduzenle.cpp
+    void GunDuzenle();
     void Stil();
     void Fontlar();
 
@@ -96,4 +103,6 @@ private:
     std::vector<Not> notlar_;
     bool ayarSayfasi_ = false;
     std::shared_ptr<AyarTaslagi> taslak_;
+    std::shared_ptr<GunTaslagi> gun_;
+    bool gunAcilacak_ = false, yeniEklendi_ = false;
 };

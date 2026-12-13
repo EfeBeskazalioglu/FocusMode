@@ -36,6 +36,7 @@ add_executable(CalismaModu WIN32
   src/bildirim.cpp
   src/istatistik.cpp
   src/ayarsayfasi.cpp
+  src/gunduzenle.cpp
   src/notlar.cpp
   src/hizlinot.cpp
   src/derssecici.cpp

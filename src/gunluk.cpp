@@ -144,7 +144,7 @@ bool Gunluk::Duzenle(const std::vector<Kayit>& silinen, const std::vector<std::p
             if (!s.empty() && s.back() == L'\r') s.pop_back();
         for (auto& [no, ham] : is.beklenen) {
             if (no < 0 || no >= (int)satirlar.size() || satirlar[no] != ham) {
-                hata = L"Günlük bu arada değişmiş (başka bir bilgisayardan yazılmış olabilir). Yenileyip tekrar dene.";
+                hata = L"Günlük bu arada değişmiş (başka bir bilgisayardan yazılmış olabilir). Değişikliklerin kaydedilmedi.";
                 return false;
             }
         }
