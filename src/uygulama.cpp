@@ -137,6 +137,13 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
     b.kayitlar = [this] { return gunluk_.Kayitlar(); };
     b.dersler = [this] { return ayar_.dersler; };
     b.canli = [this] { return Canli(); };
+    b.komut = [this](OturumKomutu k) {
+        UINT id = k == OturumKomutu::Baslat ? K_BASLAT
+                : k == OturumKomutu::Mola   ? K_MOLA
+                : k == OturumKomutu::Bitir  ? K_BITIR
+                                            : K_DERS;
+        PostMessageW(hwnd_, WM_COMMAND, id, 0);
+    };
     b.gunlukAc = [this] { GunlukKlasorunuAc(); };
     b.ayarlar = [this] { return ayar_; };
     b.ayarlariKaydet = [this](const Ayarlar& a) { return AyarlariKaydet(a); };

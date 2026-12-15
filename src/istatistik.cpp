@@ -463,6 +463,48 @@ bool IstatistikPenceresi::SadeDugme(const char* yazi) {
     return basildi;
 }
 
+bool IstatistikPenceresi::DoluDugme(const char* yazi, const ImVec4& renk) {
+    ImGui::PushStyleColor(ImGuiCol_Button, renk);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Karistir(renk, ImVec4(1, 1, 1, 1), 0.12f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, Karistir(renk, ImVec4(0, 0, 0, 1), 0.12f));
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 1, 1, 1));
+    bool basildi = ImGui::Button(yazi);
+    ImGui::PopStyleColor(4);
+    return basildi;
+}
+
+void IstatistikPenceresi::KisayolIpucu(const std::wstring& tus) {
+    if (!tus.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        ImGui::SetTooltip("%s", ("Kısayol: " + U8(tus)).c_str());
+}
+
+// Oturum kartinin alt satiri: Mola / Dersi degistir ... Bitir.
+// Komutlar mesaj olarak gonderilir; bildirim, ozet kutusu ve masaustu gecisi kare bittikten sonra islenir.
+void IstatistikPenceresi::OturumDugmeleri(const CanliDurum& c) {
+    const Tema& T = gTema;
+    Ayarlar a = b_.ayarlar ? b_.ayarlar() : Ayarlar{};
+    auto gonder = [&](OturumKomutu k) {
+        if (b_.komut) b_.komut(k);
+    };
+    ImGui::Dummy(ImVec2(0, 4 * olcek_));
+    if (c.molada) {
+        if (DoluDugme("Çalışmaya dön", T.yesil)) gonder(OturumKomutu::Mola);
+    } else {
+        if (DoluDugme("Mola ver", T.turuncu)) gonder(OturumKomutu::Mola);
+    }
+    KisayolIpucu(a.molaTusu);
+    if (!c.molada && !a.dersler.empty()) {
+        ImGui::SameLine();
+        if (SadeDugme("Dersi değiştir")) gonder(OturumKomutu::Ders);
+    }
+    const char* bitir = "Bitir";
+    float w = ImGui::CalcTextSize(bitir).x + ImGui::GetStyle().FramePadding.x * 2;
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - w));
+    if (SadeDugme(bitir)) gonder(OturumKomutu::Bitir);
+    KisayolIpucu(a.bitirTusu);
+}
+
 // ============================================================== Ana cizim
 
 void IstatistikPenceresi::OzetSekmesi() {
@@ -578,6 +620,23 @@ void IstatistikPenceresi::OzetSekmesi() {
             IlerlemeCubugu(hedefDk > 0 ? gecenSn / (hedefDk * 60.0f) : 0.0f,
                            (!c.molada && doldu) ? T.turuncu : renk);
         }
+        OturumDugmeleri(c);
+        KartBitir();
+    } else {
+        KartBasla("##oturum", genislik);
+        ImGui::PushFont(etiket_);
+        float satirH = ImGui::GetFrameHeight();
+        float y = ImGui::GetCursorPosY();
+        ImGui::SetCursorPosY(y + (satirH - ImGui::GetTextLineHeight()) / 2);
+        RenkliYazi(T.soluk, "Şu an oturum açık değil.");
+        ImGui::PopFont();
+        const char* yazi = "Çalışmaya başla";
+        float w = ImGui::CalcTextSize(yazi).x + ImGui::GetStyle().FramePadding.x * 2;
+        ImGui::SameLine();
+        ImGui::SetCursorPosY(y);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - w));
+        if (DoluDugme(yazi, T.vurgu) && b_.komut) b_.komut(OturumKomutu::Baslat);
+        KisayolIpucu(b_.ayarlar ? b_.ayarlar().baslatTusu : L"");
         KartBitir();
     }
 

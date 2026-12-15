@@ -25,6 +25,9 @@ struct CanliDurum {
     std::wstring ders;
 };
 
+// Pencereden verilen oturum komutlari (kisayollarla ayni isi yapar)
+enum class OturumKomutu { Baslat, Mola, Bitir, Ders };
+
 // Tray ikonuna tiklayinca acilan Dear ImGui (DirectX 11) penceresi.
 // Kapaliyken hicbir kaynak tutmaz; acikken ana dongu her karede Kare()'yi cagirir.
 class IstatistikPenceresi {
@@ -33,6 +36,7 @@ public:
         std::function<std::vector<Kayit>()> kayitlar;
         std::function<std::vector<std::wstring>()> dersler;   // ayarlardaki sira
         std::function<CanliDurum()> canli;
+        std::function<void(OturumKomutu)> komut;   // islenmesi kare disinda olur
         std::function<void()> gunlukAc;
         // Ayarlar sayfasi
         std::function<Ayarlar()> ayarlar;
@@ -81,7 +85,9 @@ private:
     void Hap(const std::string& yazi, const ImVec4& renk);
     void IlerlemeCubugu(float oran, const ImVec4& renk);
     bool SadeDugme(const char* yazi);
-
+    bool DoluDugme(const char* yazi, const ImVec4& renk);
+    void KisayolIpucu(const std::wstring& tus);
+    void OturumDugmeleri(const CanliDurum& c);
     HINSTANCE inst_ = nullptr;
     HICON ikon_ = nullptr;
     HWND hwnd_ = nullptr;
