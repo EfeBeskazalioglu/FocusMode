@@ -177,11 +177,18 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
 
 int Uygulama::Calistir() {
     MSG msg;
+    // Mesajdan sonra yarim saniye beklemeden cizilir: ImGui girdiyi kareler arasina yayar, ipuclari gecikmeli acilir
+    DWORD sonMesaj = 0;
     while (true) {
         if (istatistik_.Acik()) {
-            // Istatistik penceresi acikken ImGui'nin her kare cizilmesi gerekir
+            // Istatistik penceresi ondeyken her kare cizilir; arkadayken bir mesaj gelene kadar beklenir
+            DWORD bekle = istatistik_.Bekleme();
+            if (bekle && GetTickCount() - sonMesaj > 500)
+                MsgWaitForMultipleObjectsEx(0, nullptr, bekle, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
                 if (msg.message == WM_QUIT) return (int)msg.wParam;
+                // Sadece pencerenin kendi mesajlari (fare, klavye...); oturum zamanlayicilari tek kare cizdirir
+                if (msg.hwnd == istatistik_.Pencere()) sonMesaj = GetTickCount();
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }

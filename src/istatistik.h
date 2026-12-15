@@ -62,6 +62,7 @@ public:
     bool Acik() const { return hwnd_ != nullptr; }
     HWND Pencere() const { return hwnd_; }
     void Kare();
+    DWORD Bekleme() const;   // ms; ana dongu kareden once bu kadar mesaj bekler
     void VeriYenile();   // acik pencerenin verisini dosyalardan tazele
 
 private:

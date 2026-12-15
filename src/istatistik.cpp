@@ -252,10 +252,7 @@ void IstatistikPenceresi::Kare() {
         Kapat();
         return;
     }
-    if (IsIconic(hwnd_)) {
-        Sleep(60);
-        return;
-    }
+    if (IsIconic(hwnd_)) return;
     if (gYeniGen != 0 && gYeniYuk != 0) {
         HedefBirak();
         gZincir->ResizeBuffers(0, gYeniGen, gYeniYuk, DXGI_FORMAT_UNKNOWN, 0);
@@ -274,7 +271,16 @@ void IstatistikPenceresi::Kare() {
     gBaglam->ClearRenderTargetView(gHedef, temizle);
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     gZincir->Present(1, 0);
-    if (GetForegroundWindow() != hwnd_) Sleep(40);   // arka plandayken daha az ciz
+}
+
+// Ana dongu bir sonraki kareden once en fazla bu kadar mesaj bekler.
+// Ondeyken her kare cizilir (vsync); arkadayken sadece bir sey olunca, oturum aciksa saniyede bir de
+// (suresi ilerlesin), degilse yarim dakikada bir (gun degisirse); simge durumundayken hic.
+DWORD IstatistikPenceresi::Bekleme() const {
+    if (!hwnd_ || kapat_) return 0;
+    if (IsIconic(hwnd_)) return INFINITE;
+    if (GetForegroundWindow() == hwnd_) return 0;
+    return (b_.canli && b_.canli().aktif) ? 1000 : 30000;
 }
 
 LRESULT CALLBACK IstatistikPenceresi::PencereIslevi(HWND h, UINT m, WPARAM w, LPARAM l) {
