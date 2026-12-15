@@ -16,12 +16,33 @@ const char* AYLAR[] = {"Ocak", "Şubat", "Mart",  "Nisan",  "Mayıs",  "Haziran"
                        "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};
 const char* GUNLER[] = {"Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"};
 
-// "HH:mm" -> dakika; gecersizse -1
-int SaatDakika(const std::string& s) {
-    int sa = -1, dk = -1;
-    char fazla = 0;
-    if (sscanf_s(s.c_str(), "%d:%d%c", &sa, &dk, &fazla, 1) != 2) return -1;
-    if (sa < 0 || sa > 23 || dk < 0 || dk > 59) return -1;
+// Yazilan saat -> gun icindeki dakika; anlasilmazsa -1.
+// "9" ve "09" -> 09:00, "930" -> 09:30, "1415" -> 14:15, "9:30" / "9.30" / "9,30" -> 09:30, "9:" -> 09:00
+int SaatDakika(const std::string& yazi) {
+    std::string s;
+    for (char c : yazi)
+        if (c != ' ') s += c;
+    std::string saat, dakika;
+    size_t ayrac = s.find_first_of(":.,");
+    if (ayrac != std::string::npos) {
+        saat = s.substr(0, ayrac);
+        dakika = s.substr(ayrac + 1);
+        if (dakika.empty()) dakika = "0";
+        else if (dakika.size() != 2) return -1;   // "9:5" 9:05 mi 9:50 mi belli degil
+    } else if (s.size() <= 2) {
+        saat = s;
+        dakika = "0";
+    } else if (s.size() <= 4) {
+        saat = s.substr(0, s.size() - 2);
+        dakika = s.substr(s.size() - 2);
+    } else {
+        return -1;
+    }
+    if (saat.empty() || saat.size() > 2) return -1;
+    for (char c : saat + dakika)
+        if (c < '0' || c > '9') return -1;
+    int sa = std::stoi(saat), dk = std::stoi(dakika);
+    if (sa > 23 || dk > 59) return -1;
     return sa * 60 + dk;
 }
 
@@ -44,6 +65,7 @@ struct GunTaslagi {
     std::vector<Satir> satirlar;
     std::string hata;
     bool kayitHatasi = false;   // dosyaya yazilamadi / dosya degismis: yeniden yukleme onerilir
+    bool listeAcikti = false;   // onceki karede ders listesi acikti (Esc onu kapatir, duzenleyiciyi degil)
 
     bool Degisti(const Satir& s) const {
         return s.yeni || s.silindi || s.bas != util::Daralt(s.asil.baslangic) || s.dk != s.asil.dk ||
@@ -133,11 +155,16 @@ void IstatistikPenceresi::GunDuzenle() {
     ImGui::Dummy(ImVec2(0, 2 * o));
 
     // ---------------- Oturumlar
+    // Oneriler: ayarlardaki dersler, sonra gunlukte gecen digerleri (en son kullanilan once)
     std::vector<std::wstring> dersSecenek = dersler_;
-    for (auto& s : t.satirlar)
-        if (!s.ders.empty() && std::find(dersSecenek.begin(), dersSecenek.end(), s.ders) == dersSecenek.end())
-            dersSecenek.push_back(s.ders);
+    auto oneriEkle = [&](const std::wstring& d) {
+        if (!d.empty() && std::find(dersSecenek.begin(), dersSecenek.end(), d) == dersSecenek.end())
+            dersSecenek.push_back(d);
+    };
+    for (auto& s : t.satirlar) oneriEkle(s.asil.ders);
+    for (auto it = kayitlar_.rbegin(); it != kayitlar_.rend(); ++it) oneriEkle(it->ders);
 
+    bool listeAcik = false;
     ImGuiTableFlags tf = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp;
     if (t.satirlar.empty()) {
         RenkliYazi(T.soluk, "Bu günde kayıtlı oturum yok.");
@@ -168,6 +195,12 @@ void IstatistikPenceresi::GunDuzenle() {
             ImGui::TableSetColumnIndex(0);
             ImGui::SetNextItemWidth(-FLT_MIN);
             ImGui::InputTextWithHint("##bas", "SS:DD", &s.bas, ImGuiInputTextFlags_CharsNoBlank);
+            // Alandan cikinca anlasilan saati duzgun yaz: "9" -> "09:00"
+            if (ImGui::IsItemDeactivatedAfterEdit()) {
+                int v = SaatDakika(s.bas);
+                if (v >= 0) s.bas = util::Daralt(DakikaSaat(v));
+            }
+            if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) ImGui::SetTooltip("Örn. 9, 930, 14:15");
             ImGui::TableSetColumnIndex(1);
             ImGui::SetNextItemWidth(-FLT_MIN);
             if (ImGui::InputInt("##dk", &s.dk, 0, 0)) s.dk = std::clamp(s.dk, 0, 1440);
@@ -175,16 +208,28 @@ void IstatistikPenceresi::GunDuzenle() {
             ImGui::SetNextItemWidth(-FLT_MIN);
             if (ImGui::InputInt("##pomo", &s.pomo, 0, 0)) s.pomo = std::clamp(s.pomo, 0, 99);
             ImGui::TableSetColumnIndex(3);
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            std::string onizleme = s.ders.empty() ? "Etiketsiz" : U8(s.ders);
-            if (ImGui::BeginCombo("##ders", onizleme.c_str())) {
-                if (ImGui::Selectable("Etiketsiz", s.ders.empty())) s.ders.clear();
-                for (size_t j = 0; j < dersSecenek.size(); j++) {
-                    ImGui::PushID((int)j);
-                    if (ImGui::Selectable(U8(dersSecenek[j]).c_str(), s.ders == dersSecenek[j])) s.ders = dersSecenek[j];
-                    ImGui::PopID();
+            // Ders: istedigini yaz (bos = etiketsiz) ya da oktan sec
+            {
+                float okW = ImGui::GetFrameHeight();
+                ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - okW);
+                std::string ders = U8(s.ders);
+                if (ImGui::InputTextWithHint("##ders", "Etiketsiz", &ders)) s.ders = util::Genislet(ders);
+                ImVec2 alanMin = ImGui::GetItemRectMin();
+                float alanW = ImGui::GetItemRectSize().x;
+                ImGui::SameLine(0, 0);
+                ImGui::SetNextWindowPos(ImVec2(alanMin.x, ImGui::GetItemRectMax().y));
+                ImGui::SetNextWindowSizeConstraints(ImVec2(alanW + okW, 0), ImVec2(FLT_MAX, 300 * o));
+                if (ImGui::BeginCombo("##dersListe", nullptr, ImGuiComboFlags_NoPreview)) {
+                    listeAcik = true;
+                    if (ImGui::Selectable("Etiketsiz", s.ders.empty())) s.ders.clear();
+                    for (size_t j = 0; j < dersSecenek.size(); j++) {
+                        ImGui::PushID((int)j);
+                        if (ImGui::Selectable(U8(dersSecenek[j]).c_str(), s.ders == dersSecenek[j]))
+                            s.ders = dersSecenek[j];
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
                 }
-                ImGui::EndCombo();
             }
             ImGui::EndDisabled();
             ImGui::TableSetColumnIndex(4);
@@ -273,7 +318,11 @@ void IstatistikPenceresi::GunDuzenle() {
     bool kaydet = ImGui::Button("Kaydet");
     ImGui::PopStyleColor(4);
     ImGui::SameLine();
-    if (SadeDugme("Vazgeç") || (ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive())) kapat = true;
+    // Esc: acik bir ders listesi varsa ImGui once onu kapatir; ayni basista duzenleyici kapanmasin
+    bool ustte = !t.listeAcikti && !listeAcik;
+    t.listeAcikti = listeAcik;
+    if (SadeDugme("Vazgeç") || (ustte && ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive()))
+        kapat = true;
 
     if (kaydet) {
         std::vector<Kayit> silinen;
@@ -282,6 +331,7 @@ void IstatistikPenceresi::GunDuzenle() {
         t.hata.clear();
         t.kayitHatasi = false;
         for (auto& s : t.satirlar) {
+            s.ders = util::Kirp(s.ders);
             if (!t.Degisti(s) || (s.yeni && s.silindi)) continue;
             if (s.silindi) {
                 silinen.push_back(s.asil);
@@ -289,7 +339,7 @@ void IstatistikPenceresi::GunDuzenle() {
             }
             int bas = SaatDakika(s.bas);
             if (bas < 0) {
-                t.hata = "Başlangıç saatini SS:DD biçiminde yaz (örn. 09:30).";
+                t.hata = "Başlangıç saati anlaşılamadı: \"" + s.bas + "\". Örn. 9, 930 ya da 14:15 yaz.";
                 break;
             }
             if (s.yeni) {
