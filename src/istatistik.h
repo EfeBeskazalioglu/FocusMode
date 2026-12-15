@@ -15,6 +15,8 @@ struct ImFont;
 struct ImVec4;
 struct AyarTaslagi;   // ayarsayfasi.cpp
 struct GunTaslagi;    // gunduzenle.cpp
+struct ListeTaslagi;  // listesekmesi.cpp
+class Liste;
 
 // Acik oturumun anlik durumu (istatistik penceresinde bugune eklenir)
 struct CanliDurum {
@@ -51,6 +53,7 @@ public:
         std::function<std::vector<Not>()> notlar;
         std::function<void(const Not&)> notSil;
         std::function<std::wstring()> notTusu;
+        std::function<Liste&()> liste;
     };
 
     void Ayarla(HINSTANCE inst, HICON ikon, Baglanti b);
@@ -69,6 +72,9 @@ private:
     void NotlarSekmesi();
     void DerslerSekmesi();
     void TakvimSekmesi();
+    void ListeSekmesi();    // listesekmesi.cpp
+    void ListeDuzenle();
+    void ListeDuzenleAc();
     void AyarSayfasi();   // ayarsayfasi.cpp
     void AyarAltSatir();
     void TaslakYukle();
@@ -111,4 +117,6 @@ private:
     std::shared_ptr<AyarTaslagi> taslak_;
     std::shared_ptr<GunTaslagi> gun_;
     bool gunAcilacak_ = false, yeniEklendi_ = false;
+    std::shared_ptr<ListeTaslagi> listeTaslak_;
+    std::string yeniYapilacak_, listeHata_;
 };

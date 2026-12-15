@@ -18,9 +18,11 @@ Aynı işler istatistik penceresinden de yapılır: Özet sekmesinde oturum yokk
 - **Hareketsizlik:** 30 dakika klavyeye/fareye dokunmazsan dönüşte "bu süre çalışma sayılsın mı?" diye sorar.
 - **Virtual desktop:** Çalışmaya başlayınca Claude'un açık olduğu masaüstüne geçer.
 - **Hızlı not:** Çalışırken aklına başka bir şey gelirse (bir site, bir soru) sekme açmak yerine küçük kutuya yaz. Notlar molada bildirimde önüne gelir, hepsi istatistik penceresinin **Notlar** sekmesinde durur. Dosya: günlüğün yanında `calisma_notlari.<BILGISAYAR>.txt`.
+- **Liste:** Her gün, haftanın belli günlerinde ya da haftada bir yaptığın şeyler ve tek seferlik yapılacaklar. İstatistik penceresinin **Liste** sekmesinde tıklayarak işaretlenir; her sabah temiz başlar, kaçırılan gün ya da seri tutulmaz. Bir madde isteğe bağlı olarak bir derse bağlanabilir: o gün (haftalıkta o hafta) o derste çalışınca kendiliğinden işaretlenir. Günün ilk oturumunu başlatınca bildirimde bir kez "Bugünün listesi: …" yazar. Tek seferlikler yapıldığı günden sonra listeden kalkar. Dosyalar günlüğün yanında: maddeler `calisma_listesi.txt` (elle de düzenlenebilir), işaretler `calisma_listesi.<BILGISAYAR>.csv`.
 - **Ders etiketi:** Ayarlara ders listeni yazarsan `Win + F9` küçük bir seçim kutusu açar: `1`-`9` ders seçer, `0` etiketsiz, `Esc` vazgeçer. Çalışırken tray menüsündeki **Dersi değiştir** ile geçebilirsin; o ana kadarki süre eski dersin kaydı olarak yazılır.
 - **Günlük ve istatistik:** Her oturum bir CSV'ye yazılır. Tray ikonuna tıklayınca istatistik penceresi açılır:
   - **Özet:** bugün, bu hafta, son 14 günün grafiği ve gün gün liste. Listede bir güne tıklayınca o günün oturumları açılır: başlangıç, süre, pomodoro ve ders düzeltilebilir, oturum silinebilir. **+ Oturum ekle** ile bilgisayarsız çalıştığın bir süreyi de yazabilirsin.
+  - **Liste:** bugünün maddeleri; **Düzenle** ile madde ekleme, sıralama, tür / gün / ders seçme.
   - **Dersler:** bu hafta / son 30 gün / tümü için ders başına süre ve en son ne zaman çalışıldığı.
   - **Takvim:** son 12 ayın ısı haritası (GitHub tarzı), ders filtresi ve yıl özeti. Bir günün üstüne gelince o gün hangi derse ne kadar çalıştığın görünür.
   - **Notlar:** hızlı notların hepsi.
@@ -70,6 +72,7 @@ Denerken gerçek ayar ve günlüğe dokunmamak için ayrı bir ayar dosyası ver
 | `src/istatistik.*` | Dear ImGui + DirectX 11 istatistik penceresi (Özet, Dersler, Takvim, Notlar) |
 | `src/ayarsayfasi.cpp` | İstatistik penceresindeki Ayarlar sayfası |
 | `src/gunduzenle.cpp` | Bir günün oturumlarını düzeltme / silme / ekleme penceresi |
+| `src/listesekmesi.cpp` | Liste sekmesi: işaretleme ve düzenleme |
 | `src/arayuz.h` | Pencere ve ayar sayfasının paylaştığı tema ve metin yardımcıları |
 | `src/derssecici.*` | Çalışmaya başlarken açılan ders seçim kutusu |
 | `src/guncelleme.*` | GitHub'da yeni sürüm denetimi ve indirme (WinHTTP) |
@@ -79,3 +82,4 @@ Denerken gerçek ayar ve günlüğe dokunmamak için ayrı bir ayar dosyası ver
 | `src/bildirim.*` | Sağ altta beliren bildirim penceresi |
 | `src/hizlinot.*` | Hızlı not kutusu (Win32 popup) |
 | `src/notlar.*` | Not dosyaları: ekle, listele, sil |
+| `src/liste.*` | Liste dosyaları: maddeler, bilgisayar başına işaretler, derse bağlı maddeler |

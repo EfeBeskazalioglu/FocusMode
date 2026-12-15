@@ -13,6 +13,7 @@
 #include "gunluk.h"
 #include "hizlinot.h"
 #include "istatistik.h"
+#include "liste.h"
 #include "notlar.h"
 
 constexpr UINT WM_UYGULAMA_TRAY = WM_APP + 1;
@@ -47,6 +48,7 @@ private:
     void GuncellemeyiKur();
     void Kapanirken();
     std::wstring BekleyenNotlarMetni(size_t enFazla);
+    std::wstring ListeHatirlatmasi();
 
     // Oturum yardimcilari
     void Zamanlayici();
@@ -90,6 +92,8 @@ private:
     HizliNotKutusu notKutusu_;
     DersSecici dersSecici_;
     Notlar notlar_;
+    Liste liste_;
+    std::wstring listeBildirimi_;   // listenin hatirlatildigi gun (gunde bir kez)
     Guncelleme guncelleme_;
     std::wstring yeniSurum_, bildirilenSurum_;   // bulunan guncelleme ("v0.4.0")
     bool guncelleniyor_ = false;

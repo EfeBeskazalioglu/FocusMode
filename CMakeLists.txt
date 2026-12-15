@@ -37,6 +37,8 @@ add_executable(FocusMode WIN32
   src/istatistik.cpp
   src/ayarsayfasi.cpp
   src/gunduzenle.cpp
+  src/liste.cpp
+  src/listesekmesi.cpp
   src/notlar.cpp
   src/hizlinot.cpp
   src/derssecici.cpp

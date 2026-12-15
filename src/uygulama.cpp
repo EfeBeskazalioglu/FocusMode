@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <set>
 #include <vector>
 
 #include "masaustu.h"
@@ -134,6 +135,7 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
     b.notlar = [this] { return notlar_.Hepsi(); };
     b.notSil = [this](const Not& n) { notlar_.Sil(n); };
     b.notTusu = [this] { return ayar_.notTusu; };
+    b.liste = [this]() -> Liste& { return liste_; };
     b.kayitlar = [this] { return gunluk_.Kayitlar(); };
     b.dersler = [this] { return ayar_.dersler; };
     b.canli = [this] { return Canli(); };
@@ -399,7 +401,9 @@ void Uygulama::OturumuBaslat(const std::wstring& ders) {
         std::wstring m = ders_.empty() ? L"FocusMode açık. İyi çalışmalar."
                                        : L"FocusMode açık: " + ders_ + L". İyi çalışmalar.";
         if (bugunOnceki_ > 0) m += L"\nBugün şimdiye kadar: " + util::SureMetni(bugunOnceki_);
-        bildirim_.Goster(m);
+        std::wstring liste = ListeHatirlatmasi();
+        if (!liste.empty()) m += L"\n" + liste;
+        bildirim_.Goster(m, liste.empty() ? 4000 : 7000);
     }
 }
 
@@ -498,6 +502,36 @@ void Uygulama::HizliNot() {
         bildirim_.Goster(molayaKalsin ? L"Not alındı, molada önüne gelecek." : L"Not alındı.", 1800);
         istatistik_.VeriYenile();
     });
+}
+
+// Gunun ilk oturumunda tek satirlik hatirlatma: "Bugünün listesi: Su iç, Kitap · 2 yapılacak".
+// Bugun zaten calisildiysa ya da bugun gosterildiyse bos doner.
+std::wstring Uygulama::ListeHatirlatmasi() {
+    std::wstring bugun = util::TarihMetni(util::YerelSimdi());
+    if (bugunOnceki_ > 0 || listeBildirimi_ == bugun) return L"";
+    liste_.Yukle();
+    std::set<std::wstring> bugunDers, haftaDers;
+    std::wstring pzt = util::BuHaftaninPazartesisi();
+    for (const Kayit& k : gunluk_.Kayitlar())
+        if (!k.ders.empty() && k.dk > 0 && k.tarih >= pzt && k.tarih <= bugun) haftaDers.insert(k.ders);
+    if (!ders_.empty()) {   // simdi baslanan derse bagli madde zaten isaretlenecek
+        bugunDers.insert(ders_);
+        haftaDers.insert(ders_);
+    }
+    std::vector<Madde> bekleyen = liste_.Bekleyenler(bugunDers, haftaDers);
+    if (bekleyen.empty()) return L"";
+    listeBildirimi_ = bugun;
+    std::wstring adlar;
+    int gosterilen = 0, kalan = 0, tek = 0;
+    for (const Madde& m : bekleyen) {
+        if (m.tur == MaddeTuru::Tek) tek++;
+        else if (gosterilen < 4) adlar += (gosterilen++ ? L", " : L"") + m.metin;
+        else kalan++;
+    }
+    std::wstring s = L"Bugünün listesi: " + adlar;
+    if (kalan) s += std::format(L" +{}", kalan);
+    if (tek) s += (adlar.empty() ? L"" : L" · ") + std::format(L"{} yapılacak", tek);
+    return s;
 }
 
 // Bekleyen notlari "• not" satirlari olarak verir ve listeyi bosaltir
@@ -981,6 +1015,7 @@ std::vector<std::wstring> Uygulama::AyarlariYukle(bool ilk, bool sessiz) {
     gunluk_.DosyaAyarla(dosya);
     // Notlar gunlugun yaninda durur (senkronize klasordeyse diger bilgisayarda da gorunur)
     notlar_.DosyaAyarla(dosya.substr(0, dosya.find_last_of(L"\\/") + 1) + L"calisma_notlari.txt");
+    liste_.DosyaAyarla(dosya.substr(0, dosya.find_last_of(L"\\/") + 1));
 
     std::wstring kisayolUyari;
     KisayollariKaydet(kisayolUyari);

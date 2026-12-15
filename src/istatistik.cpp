@@ -15,6 +15,7 @@
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include "arayuz.h"
+#include "liste.h"
 #include "masaustu.h"
 #include "util.h"
 
@@ -1405,6 +1406,7 @@ void IstatistikPenceresi::VeriYenile() {
     veri_ = Gunluk::GunlereTopla(kayitlar_);
     if (b_.dersler) dersler_ = b_.dersler();
     if (b_.notlar) notlar_ = b_.notlar();
+    if (b_.liste) b_.liste().Yukle();
 }
 
 void IstatistikPenceresi::Ciz() {
@@ -1413,7 +1415,7 @@ void IstatistikPenceresi::Ciz() {
     ImGuiIO& io = ImGui::GetIO();
     // Esc pencereyi kapatir; ayarlar sayfasinda kaydedilmemis degisiklik kaybolmasin diye kapatmaz
     // (Gunu duzenle penceresi aciksa Esc onu kapatir)
-    if (!ayarSayfasi_ && !gun_ && ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive()) kapat_ = true;
+    if (!ayarSayfasi_ && !gun_ && !listeTaslak_ && ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive()) kapat_ = true;
 
     ImGui::SetNextWindowPos(ImVec2(0, 0));
     ImGui::SetNextWindowSize(io.DisplaySize);
@@ -1433,6 +1435,11 @@ void IstatistikPenceresi::Ciz() {
         if (ImGui::BeginTabItem("Özet")) {
             ImGui::Dummy(ImVec2(0, 4 * o));
             OzetSekmesi();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Liste")) {
+            ImGui::Dummy(ImVec2(0, 4 * o));
+            ListeSekmesi();
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Dersler")) {
