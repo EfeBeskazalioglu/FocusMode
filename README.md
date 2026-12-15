@@ -11,6 +11,8 @@ Windows için küçük bir odaklanma aracı: pomodoro, mola hatırlatmaları, di
 | `Win + F10` | Çalışmayı bitir, oturum özetini göster |
 | `Win + F8` | Hızlı not: aklına takılanı yaz, Enter'la kaydet, işine dön |
 
+Aynı işler istatistik penceresinden de yapılır: Özet sekmesinde oturum yokken **Çalışmaya başla**, çalışırken **Mola ver** / **Çalışmaya dön**, **Dersi değiştir** ve **Bitir** butonları var.
+
 - **Pomodoro:** 25 dakika aralıksız çalışınca mola önerir, her 4 pomodoroda bir uzun mola. Sadece öneri, zorunlu değil.
 - **Soft-block:** Çalışırken oyun ya da dikkat dağıtan bir site öne gelirse pencere küçültülür. 60 saniye içinde tekrar açarsan 10 dakika karışmaz. Yasak değil, refleksi bilinçli karara çevirir.
 - **Hareketsizlik:** 30 dakika klavyeye/fareye dokunmazsan dönüşte "bu süre çalışma sayılsın mı?" diye sorar.
