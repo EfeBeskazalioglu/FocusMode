@@ -1,6 +1,7 @@
 // Istatistik penceresinin icindeki Ayarlar sayfasi: INI'yi elle acmadan duzenlemek icin.
 #include <windows.h>
 #include <commdlg.h>
+#include <shobjidl.h>
 
 #include <algorithm>
 #include <format>
@@ -9,6 +10,7 @@
 #include "arayuz.h"
 #include "imgui_stdlib.h"
 #include "istatistik.h"
+#include "kitaplar.h"
 
 namespace {
 
@@ -79,6 +81,33 @@ std::vector<std::wstring> VirgulleAyir(const std::string& s) {
 
 std::wstring Temiz(const std::string& s) { return util::Kirp(util::Genislet(s)); }
 
+// Windows'un klasor secme penceresi; vazgecilirse bos
+std::wstring KlasorSec(HWND sahip, const wchar_t* baslik, const std::wstring& mevcut) {
+    std::wstring sonuc;
+    IFileOpenDialog* p = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&p)))) return sonuc;
+    DWORD secenek = 0;
+    p->GetOptions(&secenek);
+    p->SetOptions(secenek | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+    p->SetTitle(baslik);
+    IShellItem* oge = nullptr;
+    if (!mevcut.empty() && SUCCEEDED(SHCreateItemFromParsingName(mevcut.c_str(), nullptr, IID_PPV_ARGS(&oge)))) {
+        p->SetFolder(oge);
+        oge->Release();
+        oge = nullptr;
+    }
+    if (SUCCEEDED(p->Show(sahip)) && SUCCEEDED(p->GetResult(&oge))) {
+        PWSTR yol = nullptr;
+        if (SUCCEEDED(oge->GetDisplayName(SIGDN_FILESYSPATH, &yol))) {
+            sonuc = yol;
+            CoTaskMemFree(yol);
+        }
+        oge->Release();
+    }
+    p->Release();
+    return sonuc;
+}
+
 const char* MASAUSTU_MODLARI[] = {"claude", "mevcut", "sabit"};
 const char* MASAUSTU_ACIKLAMA[] = {"Claude'un olduğu masaüstü", "Bulunduğun masaüstü", "Sabit masaüstü"};
 
@@ -94,6 +123,8 @@ struct AyarTaslagi {
     int pomodoro[8] = {};
     std::vector<std::string> dersler;
     std::string yeniDers;
+    std::string kitapKlasoru, kitapDurumu;   // durum: klasorde bulunanlar (alan degisince yenilenir)
+    bool kitapHata = false;
     std::string gunlukDosyasi;
     int tekrarSuresiSn = 60, izinDk = 10;
     std::string tarayicilar;
@@ -109,6 +140,26 @@ struct AyarTaslagi {
 };
 
 namespace {
+
+// Yazilan klasorde hangi kitaplar okunuyor: kaydetmeden once dogru klasor mu gorulsun
+void KitaplariBak(AyarTaslagi& t) {
+    t.kitapDurumu.clear();
+    t.kitapHata = false;
+    std::wstring klasor = util::OrtamGenislet(Temiz(t.kitapKlasoru));
+    if (klasor.empty()) return;
+    Kitaplar k;
+    k.KlasorAyarla(klasor);
+    if (!k.KlasorVar()) {
+        t.kitapDurumu = "Klasör bulunamadı";
+        t.kitapHata = true;
+        return;
+    }
+    for (const std::wstring& ad : k.Okunanlar()) t.kitapDurumu += (t.kitapDurumu.empty() ? "Okunuyor: " : ", ") + U8(ad);
+    if (t.kitapDurumu.empty()) {
+        t.kitapDurumu = "Bu klasörde \"durum: okunuyor\" yazan not yok";
+        t.kitapHata = true;
+    }
+}
 
 int* PomodoroAlani(Ayarlar& a, int i) {
     int* alanlar[] = {&a.molaOneriDk, &a.molaOneriTekrarDk, &a.molaDk,       &a.molaHatirlatmaDk,
@@ -157,6 +208,8 @@ void IstatistikPenceresi::TaslakYukle() {
     t->steamExe = U8(a.steamExe);
     for (int i = 0; i < 8; i++) t->pomodoro[i] = *PomodoroAlani(a, i);
     for (auto& d : a.dersler) t->dersler.push_back(U8(d));
+    t->kitapKlasoru = U8(a.kitapKlasoru);
+    KitaplariBak(*t);
     t->gunlukDosyasi = U8(a.gunlukDosyasi);
     t->tekrarSuresiSn = a.tekrarSuresiSn;
     t->izinDk = a.izinDk;
@@ -229,6 +282,7 @@ void IstatistikPenceresi::AyarlariKaydet() {
     a.dersler.clear();
     for (auto& d : t.dersler)
         if (!Temiz(d).empty()) a.dersler.push_back(Temiz(d));
+    a.kitapKlasoru = Temiz(t.kitapKlasoru);
     a.gunlukDosyasi = Temiz(t.gunlukDosyasi);
     a.guncellemeKontrol = t.guncellemeKontrol;
     a.tekrarSuresiSn = std::max(0, t.tekrarSuresiSn);
@@ -430,6 +484,31 @@ void IstatistikPenceresi::AyarSayfasi() {
             t.dersler.push_back(U8(Temiz(t.yeniDers)));
             t.yeniDers.clear();
         }
+    }
+    KartBitir();
+
+    // ---------------- Kitaplar
+    bolumBasla("##bKitaplar", "Kitaplar",
+               "Kitap notlarının (.md) durduğu klasörü seçersen, başında \"durum: okunuyor\" yazan kitaplar çalışmaya "
+               "başlarken derslerin altında çıkar. Notlara dokunulmaz. Okuma süresi çalışmadan ayrı sayılır.");
+    {
+        float gozatW = ImGui::CalcTextSize("Gözat…").x + ImGui::GetStyle().FramePadding.x * 2;
+        float x0 = ImGui::GetCursorPosX();
+        ImGui::AlignTextToFramePadding();
+        Yazi("Kitap klasörü");
+        ImGui::SameLine(x0 + etiketW);
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - gozatW - ImGui::GetStyle().ItemSpacing.x);
+        ImGui::InputTextWithHint("##kitapKlasoru", "kapalı", &t.kitapKlasoru);
+        if (ImGui::IsItemDeactivatedAfterEdit()) KitaplariBak(t);
+        ImGui::SameLine();
+        if (SadeDugme("Gözat…##kitap")) {
+            std::wstring yeni = KlasorSec(hwnd_, L"Kitap notlarının klasörü", util::OrtamGenislet(Temiz(t.kitapKlasoru)));
+            if (!yeni.empty()) {
+                t.kitapKlasoru = U8(yeni);
+                KitaplariBak(t);
+            }
+        }
+        if (!t.kitapDurumu.empty()) ipucuSatiri(t.kitapDurumu.c_str(), t.kitapHata ? T.turuncu : T.yesil);
     }
     KartBitir();
 

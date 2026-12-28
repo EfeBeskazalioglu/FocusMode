@@ -77,6 +77,11 @@ std::wstring SureMetni(int dk) {
     return std::format(L"{} dk", dk);
 }
 
+std::wstring SureMetni(int calisma, int okuma) {
+    if (okuma <= 0) return SureMetni(calisma);
+    return SureMetni(calisma) + L" çalışma · " + SureMetni(okuma) + L" okuma";
+}
+
 static DWORD RegDword(const wchar_t* yol, const wchar_t* ad, DWORD varsayilan) {
     DWORD deger = 0, boy = sizeof(deger);
     if (RegGetValueW(HKEY_CURRENT_USER, yol, ad, RRF_RT_REG_DWORD, nullptr, &deger, &boy) == ERROR_SUCCESS)
