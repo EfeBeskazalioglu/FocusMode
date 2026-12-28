@@ -54,6 +54,7 @@ struct Ayarlar {
 
     // [Dersler]  Win+F9'da secilen ders/konu listesi (bossa secim kutusu acilmaz)
     std::vector<std::wstring> dersler;
+    std::wstring kitapKlasoru;   // kitap notlarinin klasoru (bossa kitaplar listelenmez)
 
     // [Gunluk]
     std::wstring gunlukDosyasi;   // bossa exe'nin yaninda

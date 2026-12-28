@@ -13,6 +13,7 @@
 #include "gunluk.h"
 #include "hizlinot.h"
 #include "istatistik.h"
+#include "kitaplar.h"
 #include "liste.h"
 #include "notlar.h"
 
@@ -49,6 +50,7 @@ private:
     void Kapanirken();
     std::wstring BekleyenNotlarMetni(size_t enFazla);
     std::wstring ListeHatirlatmasi();
+    std::vector<std::wstring> DersListesi() { return DersSecenekleri(ayar_.dersler, kitaplar_.Okunanlar()); }
 
     // Oturum yardimcilari
     void Zamanlayici();
@@ -59,6 +61,8 @@ private:
     int BugunPomodoro() const { return bugunPomodoroOnceki_ + oturumPomodoro_; }
     int64_t CalismaSuresiMs() const;
     std::wstring DurumMetni() const;
+    std::wstring BugunMetni(int netDk) const;   // "Bugün: ..." satiri; netDk: acik oturumun suresi
+    void GunToplaminiAl();                      // bugunOnceki_ ve arkadaslari
     void GunlugeYaz(int dk);
     CanliDurum Canli() const;
 
@@ -93,6 +97,7 @@ private:
     DersSecici dersSecici_;
     Notlar notlar_;
     Liste liste_;
+    Kitaplar kitaplar_;
     std::wstring listeBildirimi_;   // listenin hatirlatildigi gun (gunde bir kez)
     Guncelleme guncelleme_;
     std::wstring yeniSurum_, bildirilenSurum_;   // bulunan guncelleme ("v0.4.0")
@@ -112,7 +117,8 @@ private:
     int64_t kesintisizBaslangic_ = 0;   // son moladan beri
     int64_t molaMs_ = 0, molaBaslangic_ = 0, molaSonHatirlatma_ = 0, sonMolaOnerisi_ = 0;
     int64_t haricMs_ = 0, hareketsizlikBaslangic_ = 0;
-    int molaSayisi_ = 0, bugunOnceki_ = 0, bugunPomodoroOnceki_ = 0, oturumPomodoro_ = 0;
+    int molaSayisi_ = 0, oturumPomodoro_ = 0;
+    int bugunOnceki_ = 0, bugunOkumaOnceki_ = 0, bugunPomodoroOnceki_ = 0;   // bugun, acik oturumdan once
     int calismaMasaustu_ = 1;
     int denemeSayisi_ = 0, devamSayisi_ = 0;
     std::map<std::wstring, int> detay_;

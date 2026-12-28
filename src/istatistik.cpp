@@ -1,5 +1,7 @@
 #include "istatistik.h"
 
+#include "kitaplar.h"
+
 #include <d3d11.h>
 #include <dwmapi.h>
 #include <shlobj.h>
@@ -500,7 +502,7 @@ void IstatistikPenceresi::OturumDugmeleri(const CanliDurum& c) {
         if (DoluDugme("Mola ver", T.turuncu)) gonder(OturumKomutu::Mola);
     }
     KisayolIpucu(a.molaTusu);
-    if (!c.molada && !a.dersler.empty()) {
+    if (!c.molada && !dersler_.empty()) {
         ImGui::SameLine();
         if (SadeDugme("Dersi değiştir")) gonder(OturumKomutu::Ders);
     }
@@ -528,7 +530,7 @@ void IstatistikPenceresi::OzetSekmesi() {
     CanliDurum c = b_.canli();
     if (c.aktif) {
         GunVerisi& g = veri[bugun];
-        g.dk += c.calismaDk;
+        (OkumaMi(c.ders) ? g.okuma : g.dk) += c.calismaDk;
         g.mola += c.molaDk;
         g.pomo += c.pomodoro;
         g.kacma += c.kacma;
@@ -537,13 +539,17 @@ void IstatistikPenceresi::OzetSekmesi() {
     if (auto it = veri.find(bugun); it != veri.end()) bg = it->second;
 
     std::wstring pazartesi = util::BuHaftaninPazartesisi();
-    int hafta = 0, haftaGun = 0, haftaPomo = 0;
+    int hafta = 0, haftaGun = 0, haftaPomo = 0, haftaOkuma = 0, haftaOkumaGun = 0;
+    bool okumaVar = false;   // hic okuma kaydi yoksa okuma karti ve sutunu cikmaz
     for (auto& [tarih, g] : veri) {
         if (tarih >= pazartesi && tarih <= bugun) {
             hafta += g.dk;
             haftaPomo += g.pomo;
             if (g.dk > 0) haftaGun++;
+            haftaOkuma += g.okuma;
+            if (g.okuma > 0) haftaOkumaGun++;
         }
+        if (g.okuma > 0) okumaVar = true;
     }
 
     const int N = 14;
@@ -574,6 +580,13 @@ void IstatistikPenceresi::OzetSekmesi() {
     Yazi(U8(util::SureMetni(bg.dk)));
     ImGui::PopFont();
     float heroH = ImGui::GetItemRectSize().y;
+    if (bg.okuma > 0) {   // okuma, buyuk sayinin yaninda ve ayni taban cizgisinde
+        std::string yazi = "+ " + U8(util::SureMetni(bg.okuma)) + " okuma";
+        dl->AddText(govde_, govde_->FontSize,
+                    ImVec2(ImGui::GetItemRectMax().x + 12 * o,
+                           heroP.y + (buyuk_->Ascent - govde_->Ascent)),
+                    Renk(T.soluk), yazi.c_str());
+    }
     {
         // Sag tarafta tamamlanan pomodorolar: ● ● ● ...
         float sag = heroP.x + genislik;
@@ -600,8 +613,9 @@ void IstatistikPenceresi::OzetSekmesi() {
         KartBasla("##oturum", genislik);
         float sagKenar = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
         ImVec4 renk = c.molada ? T.turuncu : T.yesil;
-        std::string durum = c.molada ? (c.uzunMola ? "Uzun molada" : "Molada") : "Çalışıyorsun";
-        if (!c.ders.empty()) durum += " · " + U8(c.ders);
+        std::string durum = c.molada ? (c.uzunMola ? "Uzun molada" : "Molada")
+                            : OkumaMi(c.ders) ? "Okuyorsun" : "Çalışıyorsun";
+        if (!c.ders.empty()) durum += " · " + U8(KisaAd(c.ders));
         Hap(durum, renk);
         {
             std::string s = "bu oturum " + U8(util::SureMetni(c.calismaDk));
@@ -647,9 +661,9 @@ void IstatistikPenceresi::OzetSekmesi() {
         KartBitir();
     }
 
-    // ---------------- Bu hafta / gunluk ortalama
+    // ---------------- Bu hafta / okuma / gunluk ortalama
     {
-        float kartW = (genislik - sutunAra) / 2;
+        float kartW = okumaVar ? (genislik - sutunAra * 2) / 3 : (genislik - sutunAra) / 2;
         KartBasla("##hafta", kartW);
         Etiket("BU HAFTA");
         ImGui::PushFont(orta_);
@@ -660,6 +674,19 @@ void IstatistikPenceresi::OzetSekmesi() {
         ImGui::PopFont();
         KartBitir();
 
+        if (okumaVar) {
+            ImGui::SameLine();
+            KartBasla("##okuma", kartW);
+            Etiket("OKUMA");
+            ImGui::PushFont(orta_);
+            Yazi(U8(util::SureMetni(haftaOkuma)));
+            ImGui::PopFont();
+            ImGui::PushFont(etiket_);
+            RenkliYazi(T.soluk, haftaOkumaGun ? std::format("bu hafta {} gün", haftaOkumaGun) : "bu hafta henüz yok");
+            ImGui::PopFont();
+            KartBitir();
+        }
+
         ImGui::SameLine();
         KartBasla("##ortalama", kartW);
         Etiket("GÜNLÜK ORTALAMA");
@@ -667,7 +694,7 @@ void IstatistikPenceresi::OzetSekmesi() {
         Yazi(calisilan ? U8(util::SureMetni(ortalama)) : "—");
         ImGui::PopFont();
         ImGui::PushFont(etiket_);
-        RenkliYazi(T.soluk, "son 14 günde çalıştığın günler");
+        RenkliYazi(T.soluk, okumaVar ? "çalışma · son 14 gün" : "son 14 günde çalıştığın günler");
         ImGui::PopFont();
         KartBitir();
     }
@@ -747,6 +774,7 @@ void IstatistikPenceresi::OzetSekmesi() {
                              U8(util::GunKisaAdi(gn.st.wDayOfWeek))));
             ImGui::PopFont();
             Yazi(U8(util::SureMetni(gn.g.dk)) + " çalışma");
+            if (gn.g.okuma > 0) Yazi(U8(util::SureMetni(gn.g.okuma)) + " okuma");
             RenkliYazi(T.soluk, std::format("{} pomodoro · {} mola", gn.g.pomo, U8(util::SureMetni(gn.g.mola))));
             ImGui::EndTooltip();
             ImGui::PopStyleVar();
@@ -778,10 +806,11 @@ void IstatistikPenceresi::OzetSekmesi() {
             ImGui::SetCursorScreenPos(geri);
         }
         ImGuiTableFlags tf = ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
-        if (ImGui::BeginTable("gunler", 5, tf, ImVec2(0, ImGui::GetContentRegionAvail().y))) {
+        if (ImGui::BeginTable("gunler", okumaVar ? 6 : 5, tf, ImVec2(0, ImGui::GetContentRegionAvail().y))) {
             ImGui::TableSetupScrollFreeze(0, 1);
             ImGui::TableSetupColumn("Tarih", 0, 1.6f);
             ImGui::TableSetupColumn("Çalışma", 0, 1.2f);
+            if (okumaVar) ImGui::TableSetupColumn("Okuma", 0, 1.1f);
             ImGui::TableSetupColumn("Pomodoro", 0, 0.9f);
             ImGui::TableSetupColumn("Mola", 0, 0.9f);
             ImGui::TableSetupColumn("Kaçma", 0, 0.7f);
@@ -789,8 +818,9 @@ void IstatistikPenceresi::OzetSekmesi() {
             // Baslik satiri (sayilar saga yasli)
             ImGui::PushFont(etiket_);
             ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-            const char* basliklar[] = {"TARİH", "ÇALIŞMA", "POMODORO", "MOLA", "KAÇMA"};
-            for (int i = 0; i < 5; i++) {
+            std::vector<const char*> basliklar = {"TARİH", "ÇALIŞMA", "POMODORO", "MOLA", "KAÇMA"};
+            if (okumaVar) basliklar.insert(basliklar.begin() + 2, "OKUMA");
+            for (int i = 0; i < (int)basliklar.size(); i++) {
                 ImGui::TableSetColumnIndex(i);
                 if (i == 0)
                     RenkliYazi(T.silik, basliklar[i]);
@@ -803,7 +833,7 @@ void IstatistikPenceresi::OzetSekmesi() {
             std::wstring tiklanan;
             for (auto it = veri.rbegin(); it != veri.rend(); ++it) {
                 const GunVerisi& g = it->second;
-                if (g.dk == 0 && g.pomo == 0) continue;
+                if (g.dk == 0 && g.okuma == 0 && g.pomo == 0) continue;
                 SYSTEMTIME st{};
                 bool gecerli = util::TarihCoz(it->first, st);
                 bool bugunMu = it->first == bugun;
@@ -829,13 +859,18 @@ void IstatistikPenceresi::OzetSekmesi() {
                 if (bugunMu) ImGui::PushFont(baslik_);
                 RenkliYazi(bugunMu ? T.yesil : T.yazi, tarih);
                 if (bugunMu) ImGui::PopFont();
-                ImGui::TableSetColumnIndex(1);
-                SagaYasli(U8(util::SureMetni(g.dk)), T.yazi);
-                ImGui::TableSetColumnIndex(2);
+                int s = 1;
+                ImGui::TableSetColumnIndex(s++);
+                SagaYasli(g.dk || !g.okuma ? U8(util::SureMetni(g.dk)) : "—", g.dk || !g.okuma ? T.yazi : T.silik);
+                if (okumaVar) {
+                    ImGui::TableSetColumnIndex(s++);
+                    SagaYasli(g.okuma ? U8(util::SureMetni(g.okuma)) : "—", g.okuma ? T.yazi : T.silik);
+                }
+                ImGui::TableSetColumnIndex(s++);
                 SagaYasli(g.pomo ? std::to_string(g.pomo) : "—", g.pomo ? T.yazi : T.silik);
-                ImGui::TableSetColumnIndex(3);
+                ImGui::TableSetColumnIndex(s++);
                 SagaYasli(g.mola ? U8(util::SureMetni(g.mola)) : "—", g.mola ? T.soluk : T.silik);
-                ImGui::TableSetColumnIndex(4);
+                ImGui::TableSetColumnIndex(s);
                 SagaYasli(g.kacma ? std::to_string(g.kacma) : "—", g.kacma ? T.soluk : T.silik);
             }
             ImGui::EndTable();
@@ -929,9 +964,10 @@ void IstatistikPenceresi::DerslerSekmesi() {
         if (a.ad.empty() != b.ad.empty()) return b.ad.empty();
         return a.dk > b.dk;
     });
-    int toplam = 0, toplamPomo = 0, enCok = 1;
+    int toplam = 0, okuma = 0, toplamPomo = 0, enCok = 1;   // toplam: okuma dahil
     for (auto& s : gorunen) {
         toplam += s.dk;
+        if (OkumaMi(s.ad)) okuma += s.dk;
         toplamPomo += s.pomo;
         enCok = std::max(enCok, s.dk);
     }
@@ -961,7 +997,7 @@ void IstatistikPenceresi::DerslerSekmesi() {
         ImGui::PopStyleVar(2);
     }
     ImGui::PushFont(etiket_);
-    RenkliYazi(T.soluk, toplam > 0 ? std::format("Toplam {} · {} pomodoro", U8(util::SureMetni(toplam)), toplamPomo)
+    RenkliYazi(T.soluk, toplam > 0 ? std::format("Toplam {} · {} pomodoro", U8(util::SureMetni(toplam - okuma, okuma)), toplamPomo)
                                    : std::string("Bu dönemde kayıt yok"));
     ImGui::PopFont();
     ImGui::Dummy(ImVec2(0, 4 * o));
@@ -1041,9 +1077,14 @@ void IstatistikPenceresi::TakvimSekmesi() {
     ImGuiIO& io = ImGui::GetIO();
     float genislik = ImGui::GetContentRegionAvail().x;
 
-    // Filtre secenekleri: Tumu + ayardaki dersler + gunlukte gecen diger dersler (+ etiketsiz)
+    // Filtre secenekleri: Tumu + ayardaki dersler + gunlukte gecen diger dersler (+ etiketsiz).
+    // "Tum dersler" yalniz calismadir; "Okuma" secenegi butun kitaplari toplar.
     std::vector<std::wstring> secenekler = dersler_;
     bool etiketsizVar = false;
+    if (std::any_of(kayitlar_.begin(), kayitlar_.end(), [](const Kayit& k) { return OkumaMi(k.ders); }) &&
+        std::find(secenekler.begin(), secenekler.end(), L"Okuma") == secenekler.end())
+        secenekler.push_back(L"Okuma");
+    auto secenekAdi = [](const std::wstring& d) { return d == L"Okuma" ? std::string("Okuma (tümü)") : U8(d); };
     for (const Kayit& k : kayitlar_) {
         if (k.ders.empty()) {
             etiketsizVar = true;
@@ -1064,9 +1105,9 @@ void IstatistikPenceresi::TakvimSekmesi() {
     std::map<std::wstring, GunVerisi> veri =
         takvimFiltre_ ? Gunluk::GunlereTopla(kayitlar_, &dersFiltre) : veri_;
     CanliDurum c = b_.canli();
-    if (c.aktif && (!takvimFiltre_ || c.ders == dersFiltre)) {
+    if (c.aktif && (!takvimFiltre_ || (dersFiltre.empty() ? c.ders.empty() : DersKapsar(dersFiltre, c.ders)))) {
         GunVerisi& g = veri[bugun];
-        g.dk += c.calismaDk;
+        (!takvimFiltre_ && OkumaMi(c.ders) ? g.okuma : g.dk) += c.calismaDk;
         g.pomo += c.pomodoro;
     }
 
@@ -1116,7 +1157,7 @@ void IstatistikPenceresi::TakvimSekmesi() {
         // Ders filtresi (sagda)
         std::string onizleme = !takvimFiltre_     ? std::string("Tüm dersler")
                                : takvimEtiketsiz_ ? std::string("Etiketsiz")
-                                                  : U8(takvimDers_);
+                                                  : secenekAdi(takvimDers_);
         float comboW = std::min(200 * o, genislik * 0.45f);
         ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - comboW);
         ImGui::SetNextItemWidth(comboW);
@@ -1132,7 +1173,7 @@ void IstatistikPenceresi::TakvimSekmesi() {
             for (size_t i = 0; i < secenekler.size(); i++) {
                 ImGui::PushID((int)i);
                 bool secili = takvimFiltre_ && !takvimEtiketsiz_ && takvimDers_ == secenekler[i];
-                if (ImGui::Selectable(U8(secenekler[i]).c_str(), secili)) {
+                if (ImGui::Selectable(secenekAdi(secenekler[i]).c_str(), secili)) {
                     takvimFiltre_ = true;
                     takvimEtiketsiz_ = false;
                     takvimDers_ = secenekler[i];
@@ -1237,8 +1278,10 @@ void IstatistikPenceresi::TakvimSekmesi() {
             Yazi(std::format("{} {} {} · {}", h.st.wDay, AY_ADLARI[(h.st.wMonth + 11) % 12], h.st.wYear,
                              U8(util::GunKisaAdi(h.st.wDayOfWeek))));
             ImGui::PopFont();
-            if (h.g.dk > 0) {
-                Yazi(U8(util::SureMetni(h.g.dk)) + " çalışma");
+            if (h.g.dk > 0 || h.g.okuma > 0) {
+                bool okumaFiltresi = takvimFiltre_ && OkumaMi(dersFiltre);
+                if (h.g.dk > 0) Yazi(U8(util::SureMetni(h.g.dk)) + (okumaFiltresi ? " okuma" : " çalışma"));
+                if (h.g.okuma > 0) Yazi(U8(util::SureMetni(h.g.okuma)) + " okuma");
                 RenkliYazi(T.soluk, std::format("{} pomodoro", h.g.pomo));
                 // Tumu secikken: o gun hangi derse ne kadar
                 if (!takvimFiltre_) {

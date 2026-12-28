@@ -18,6 +18,7 @@ std::vector<std::wstring> Bol(const std::wstring& s, wchar_t ayirici);
 bool TamSayi(const std::wstring& s, int& sonuc);
 
 std::wstring SureMetni(int dakika);   // "2 sa 5 dk" / "45 dk"
+std::wstring SureMetni(int calisma, int okuma);   // okuma varsa "2 sa 5 dk çalışma · 45 dk okuma"
 
 // Windows gorunumu
 bool KoyuTema();           // uygulamalar icin koyu tema secili mi

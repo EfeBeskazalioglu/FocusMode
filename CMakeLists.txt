@@ -37,6 +37,7 @@ add_executable(FocusMode WIN32
   src/istatistik.cpp
   src/ayarsayfasi.cpp
   src/gunduzenle.cpp
+  src/kitaplar.cpp
   src/liste.cpp
   src/listesekmesi.cpp
   src/notlar.cpp
@@ -59,4 +60,18 @@ target_link_libraries(FocusMode PRIVATE imgui d3d11 dxgi d3dcompiler user32 shel
 if(MSVC)
   target_compile_options(FocusMode PRIVATE /utf-8 /W3 /permissive-)
   target_compile_options(imgui PRIVATE /utf-8)
+endif()
+
+# Pencere gerektirmeyen kisimlarin testleri: cmake ... -DTESTLER=ON, sonra ctest
+option(TESTLER "Testleri de derle" OFF)
+if(TESTLER)
+  enable_testing()
+  add_executable(testler test/testler.cpp src/ayarlar.cpp src/gunluk.cpp src/kitaplar.cpp src/liste.cpp src/util.cpp)
+  target_include_directories(testler PRIVATE src)
+  target_compile_definitions(testler PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_link_libraries(testler PRIVATE user32 shell32 ole32 advapi32)
+  if(MSVC)
+    target_compile_options(testler PRIVATE /utf-8 /W3 /permissive-)
+  endif()
+  add_test(NAME testler COMMAND testler)
 endif()

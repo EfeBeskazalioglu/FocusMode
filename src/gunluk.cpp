@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 
+#include "kitaplar.h"
 #include "util.h"
 
 namespace {
@@ -178,9 +179,9 @@ bool Gunluk::Duzenle(const std::vector<Kayit>& silinen, const std::vector<std::p
 std::map<std::wstring, GunVerisi> Gunluk::GunlereTopla(const std::vector<Kayit>& kayitlar, const std::wstring* ders) {
     std::map<std::wstring, GunVerisi> gunler;
     for (const Kayit& k : kayitlar) {
-        if (ders && k.ders != *ders) continue;
+        if (ders && (ders->empty() ? !k.ders.empty() : !DersKapsar(*ders, k.ders))) continue;
         GunVerisi& g = gunler[k.tarih];
-        g.dk += k.dk;
+        (!ders && OkumaMi(k.ders) ? g.okuma : g.dk) += k.dk;
         g.pomo += k.pomo;
         g.mola += k.mola;
         g.kacma += k.kacma;
@@ -202,9 +203,13 @@ Gunluk::Toplam Gunluk::Toplamlar() const {
     for (auto& [tarih, g] : GunlereGore()) {
         if (tarih == bugun) {
             t.bugun += g.dk;
+            t.bugunOkuma += g.okuma;
             t.pomodoro += g.pomo;
         }
-        if (tarih >= pazartesi && tarih <= bugun) t.hafta += g.dk;
+        if (tarih >= pazartesi && tarih <= bugun) {
+            t.hafta += g.dk;
+            t.haftaOkuma += g.okuma;
+        }
     }
     return t;
 }

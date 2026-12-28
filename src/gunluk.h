@@ -10,7 +10,8 @@
 // okurken temel dosya ve butun bilgisayarlarin dosyalari birlikte okunur.
 
 struct GunVerisi {
-    int dk = 0;
+    int dk = 0;      // calisma
+    int okuma = 0;   // okuma ayri sayilir (bkz. kitaplar.h); pomodoro, mola ve kacma ikisini de kapsar
     int pomo = 0;
     int mola = 0;
     int kacma = 0;
@@ -49,12 +50,15 @@ public:
     std::map<std::wstring, GunVerisi> GunlereGore() const { return GunlereTopla(Kayitlar()); }
     std::wstring SonDers() const;   // en son etiketlenen oturumun dersi
 
-    // tarih (yyyy-MM-dd) -> toplam. ders verilirse sadece o dersin satirlari.
+    // tarih (yyyy-MM-dd) -> toplam. ders verilirse sadece o dersin satirlari; suresi okuma da olsa dk'ya yazilir.
+    // "Okuma" verilirse butun kitaplar.
     static std::map<std::wstring, GunVerisi> GunlereTopla(const std::vector<Kayit>& kayitlar,
                                                          const std::wstring* ders = nullptr);
 
     struct Toplam {
-        int bugun = 0, hafta = 0, pomodoro = 0;
+        int bugun = 0, hafta = 0;             // calisma
+        int bugunOkuma = 0, haftaOkuma = 0;   // okuma
+        int pomodoro = 0;                     // bugun, ikisi birlikte
     };
     Toplam Toplamlar() const;
 

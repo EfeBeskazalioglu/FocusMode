@@ -198,7 +198,9 @@ void DersSecici::Ciz(HDC hedef) {
         RECT ad{s.left + Olcekle(42, dpi_), s.top, s.right - Olcekle(12, dpi_), s.bottom};
         SelectObject(dc, font_);
         SetTextColor(dc, etiketsiz ? soluk_ : yazi_);
-        DrawTextW(dc, secenekler_[i].c_str(), -1, &ad, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        RECT adYeri = ad;
+        if (secili) adYeri.right -= Olcekle(44, dpi_);   // sagdaki "Enter" icin
+        DrawTextW(dc, secenekler_[i].c_str(), -1, &adYeri, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         if (secili) {
             SelectObject(dc, ipucuFont_);
             SetTextColor(dc, soluk_);

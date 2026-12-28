@@ -4,6 +4,7 @@
 #include <format>
 #include <random>
 
+#include "kitaplar.h"
 #include "util.h"
 
 namespace {
@@ -192,7 +193,7 @@ MaddeDurumu Liste::Durum(const Madde& m, const std::wstring& bugun, const std::w
     if (!m.ders.empty() && m.tur != MaddeTuru::Tek) {
         const auto& dersler = m.tur == MaddeTuru::Haftalik ? haftaDersler : bugunDersler;
         for (const std::wstring& ders : dersler)
-            if (util::Esit(ders, m.ders)) d.otomatik = true;
+            if (DersKapsar(m.ders, ders)) d.otomatik = true;
     }
     return d;
 }

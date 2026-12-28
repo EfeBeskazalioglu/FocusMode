@@ -187,6 +187,7 @@ Ayarlar AyarMetniniCoz(const std::wstring& icerik, std::vector<std::wstring>& uy
     sayi(L"pomodoro.pomodoro_min_dk", a.pomodoroMinDk);
     sayi(L"pomodoro.hareketsiz_soru_dk", a.hareketsizSoruDk);
 
+    metin(L"dersler.kitap_klasoru", a.kitapKlasoru);
     metin(L"gunluk.dosya", a.gunlukDosyasi);
     mantik(L"genel.guncelleme_kontrol", a.guncellemeKontrol);
 
@@ -287,6 +288,9 @@ std::wstring AyarMetni(const Ayarlar& a) {
     }
     for (const auto& d : a.dersler)
         if (!Tek(d).empty()) deger(L"ders", d);
+    satir(L"; Kitap notlarının klasörü (Obsidian gibi, .md dosyaları). Başında \"durum: okunuyor\" yazan notlar");
+    satir(L"; seçim kutusunda \"Okuma: <not adı>\" olarak çıkar. Notlara dokunulmaz. Boşsa kapalı.");
+    deger(L"kitap_klasoru", a.kitapKlasoru);
     satir(L"");
     satir(L"[Gunluk]");
     satir(L"; Çalışma günlüğü (CSV). Boş bırakırsan exe'nin yanındaki calisma_gunlugu.csv kullanılır.");
