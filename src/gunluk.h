@@ -43,6 +43,11 @@ public:
 
     std::vector<Kayit> Kayitlar() const;   // tum dosyalardan, tarih ve saate gore sirali
 
+    // Tek satirin CSV hali ve geri cozulmesi (baslik ve bozuk satirda false)
+    static std::wstring SatirMetni(const OturumKaydi& k);
+    static bool SatirCoz(const std::wstring& satir, Kayit& k);
+    static OturumKaydi KayittanOturum(const Kayit& k);
+
     // Kayitlari duzeltir/siler (kendi dosyalarinda) ve yenilerini ekler (bu bilgisayarin dosyasina).
     // Okunduktan sonra dosya degismisse hicbir sey yazilmaz ve false doner.
     bool Duzenle(const std::vector<Kayit>& silinen, const std::vector<std::pair<Kayit, Kayit>>& degisen,

@@ -159,6 +159,8 @@ void WinTuslariBirakilsin() {
     }
 }
 
+bool SimgeListesiVar() { return MasaustuListesi() != nullptr; }
+
 bool IkonlarGorunurMu() {
     HWND lv = MasaustuListesi();
     return lv ? IsWindowVisible(lv) != FALSE : true;

@@ -21,6 +21,7 @@ const wchar_t* RUN_DEGERI = L"FocusMode";
 const wchar_t* ESKI_RUN_DEGERI = L"CalismaModu";   // v0.5.0 ve oncesi
 
 constexpr UINT_PTR ZMN_TIK = 1;        // 15 sn: mola onerileri, hareketsizlik, tray
+constexpr UINT_PTR ZMN_YARIM = 3;      // 2 sn: beklenmedik kapanmadan kalanlar tamamlanana kadar
 constexpr UINT_PTR ZMN_KONTROL = 2;    // 1.5 sn: hook'larin kacirdigi bir sey olursa diye yedek kontrol
 constexpr int KISAYOL_BASLAT = 1, KISAYOL_BITIR = 2, KISAYOL_MOLA = 3, KISAYOL_NOT = 4;
 
@@ -169,6 +170,7 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
     TrayEkle();
     if (!ozelAyarYolu_) EskiOtomatikBaslatmayiTasi();   // test kopyalari kayit defterine dokunmasin
     guncelleme_.Baslat(hwnd_, WM_UYGULAMA_GUNCELLEME, ayar_.guncellemeKontrol);
+    YarimKalaniYukle();
     if (guncellendi) bildirim_.Goster(L"FocusMode güncellendi: v" + util::Genislet(CALISMA_MODU_SURUM), 6000);
     return true;
 }
@@ -220,6 +222,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_TIMER:
             if (w == ZMN_TIK) Zamanlayici();
+            else if (w == ZMN_YARIM) YarimKalaniTamamla();
             else if (w == ZMN_KONTROL) PencereyiKontrolEt(GetForegroundWindow());
             return 0;
         case WM_UYGULAMA_TRAY:
@@ -261,7 +264,7 @@ LRESULT Uygulama::Mesaj(UINT m, WPARAM w, LPARAM l) {
         case WM_QUERYENDSESSION:
             return TRUE;
         case WM_ENDSESSION:
-            if (w) Kapanirken();   // Windows kapanirken acik oturum kaybolmasin
+            if (w) Kapanirken(true);   // Windows kapanirken acik oturum kaybolmasin
             return 0;
         case WM_DESTROY: {
             HookDurdur();
@@ -356,6 +359,7 @@ void Uygulama::DersiDegistir(const std::wstring& yeni) {
         mesaj = eski + L": " + util::SureMetni(netDk) + L" kaydedildi.\n";
     }
     ders_ = yeni;
+    AcikOturumuSakla();
     mesaj += L"Şimdi: " + (ders_.empty() ? std::wstring(L"etiketsiz") : ders_);
     bildirim_.Goster(mesaj, 5000);
     TrayGuncelle();
@@ -389,7 +393,10 @@ void Uygulama::OturumuBaslat(const std::wstring& ders) {
 
     if (ayar_.steamKapat) masaustu::SteamKapat(ayar_);
     if (ayar_.ikonlariGizle) {
-        ikonlarBaslangictaGorunur_ = masaustu::IkonlarGorunurMu();
+        // Onceki calismadan gizli kaldiysa asil hali gorunurdur
+        ikonlarBaslangictaGorunur_ = yarim_.simgelerGizli || masaustu::IkonlarGorunurMu();
+        yarim_.simgelerGizli = false;
+        AcikOturumuSakla();   // gizlemeden once: hemen ardindan elektrik kesilse de geri acilsin
         masaustu::IkonlariAyarla(false);
     }
     HookBaslat();
@@ -476,6 +483,7 @@ void Uygulama::CalismaBitir() {
     TrayGuncelle();
     if (ayar_.ikonlariGizle) masaustu::IkonlariAyarla(ikonlarBaslangictaGorunur_);
     GunlugeYaz(netDk);
+    AcikOturumuSakla();
     istatistik_.VeriYenile();
     Gunluk::Toplam t = gunluk_.Toplamlar();
 
@@ -554,7 +562,7 @@ std::wstring Uygulama::BekleyenNotlarMetni(size_t enFazla) {
     return m;
 }
 
-void Uygulama::Kapanirken() {
+void Uygulama::Kapanirken(bool windowsKapaniyor) {
     if (!aktif_) return;
     if (!molada_) PomodoroSay();
     int netDk = Dakika(CalismaSuresiMs());
@@ -562,10 +570,15 @@ void Uygulama::Kapanirken() {
     aktif_ = false;
     molada_ = false;
     GunlugeYaz(netDk);
-    if (ayar_.ikonlariGizle) masaustu::IkonlariAyarla(ikonlarBaslangictaGorunur_);
+    if (ayar_.ikonlariGizle) {
+        masaustu::IkonlariAyarla(ikonlarBaslangictaGorunur_);
+        // Explorer da kapaniyor, bunu yapamayabilir: sonraki acilista bir daha bakilir
+        if (windowsKapaniyor && ikonlarBaslangictaGorunur_) yarim_.simgelerGizli = true;
+    }
+    AcikOturumuSakla();
 }
 
-void Uygulama::GunlugeYaz(int dk) {
+OturumKaydi Uygulama::AcikKayit(int dk) const {
     OturumKaydi k;
     SYSTEMTIME simdi = util::YerelSimdi();
     k.tarih = util::TarihMetni(simdi);
@@ -578,16 +591,99 @@ void Uygulama::GunlugeYaz(int dk) {
     k.molaDk = Dakika(molaMs_);
     k.pomodoro = oturumPomodoro_;
     k.ders = ders_;
+    return k;
+}
+
+void Uygulama::GunlugeYaz(int dk) {
+    OturumKaydi k = AcikKayit(dk);
     std::wstring yedek;
     if (!gunluk_.Yaz(k, &yedek))
         bildirim_.Goster(L"Günlük dosyasına yazılamadı (açık ya da kilitli olabilir).\nOturum şuraya kaydedildi: " + yedek,
                          10000);
 }
 
+// ============================= Beklenmedik kapanma =============================
+
+void Uygulama::AcikOturumuSakla() {
+    AcikOturum a = yarim_;
+    if (aktif_) {
+        a.simgelerGizli = a.simgelerGizli || (ayar_.ikonlariGizle && ikonlarBaslangictaGorunur_);
+        int64_t simdi = util::SimdiMs(), ms = CalismaSuresiMs();
+        // Bilgisayar basinda olunmayan sure daha sorulmadi: calisma sayma
+        if (hareketsizlikBaslangic_) ms -= simdi - hareketsizlikBaslangic_;
+        OturumKaydi k = AcikKayit(Dakika(ms));
+        if (molada_) k.molaDk = Dakika(molaMs_ + simdi - molaBaslangic_);
+        else if (!hareketsizlikBaslangic_ && simdi - kesintisizBaslangic_ >= (int64_t)ayar_.pomodoroMinDk * 60000)
+            k.pomodoro++;
+        if (k.dk > 0) a.kayitlar.push_back(k);
+    }
+    std::wstring metin = a.Bos() ? L"" : AcikOturumMetni(a);
+    if (metin == sonSaklanan_) return;
+    std::wstring yol = ayarYolu_ + L".oturum";
+    if (metin.empty() ? (DeleteFileW(yol.c_str()) || !util::DosyaVar(yol)) : util::DosyaYazGuvenli(yol, metin))
+        sonSaklanan_ = metin;
+}
+
+void Uygulama::YarimKalaniYukle() {
+    std::wstring yol = ayarYolu_ + L".oturum", metin;
+    if (!util::DosyaVar(yol) || !util::DosyaOku(yol, metin)) return;
+    yarim_ = AcikOturumCoz(metin);
+    sonSaklanan_ = metin;
+    if (yarim_.Bos()) AcikOturumuSakla();
+    else SetTimer(hwnd_, ZMN_YARIM, 2000, nullptr);
+}
+
+void Uygulama::YarimKalaniTamamla() {
+    yarimDeneme_++;
+    // Bilgisayar acilirken Explorer simgeleri once kurup sonra gosterir: uc kez ust uste ayni gorulmeden dokunma,
+    // yoksa gosterilmek uzere olan simgeleri gizlerdik
+    if (yarim_.simgelerGizli && !aktif_) {
+        if (!masaustu::SimgeListesiVar()) {
+            simgeAyni_ = 0;
+        } else {
+            bool gorunur = masaustu::IkonlarGorunurMu();
+            simgeAyni_ = gorunur == simgeGorunur_ ? simgeAyni_ + 1 : 1;
+            simgeGorunur_ = gorunur;
+            if (simgeAyni_ >= 3) {
+                if (gorunur || ++simgeDeneme_ > 3) yarim_.simgelerGizli = false;
+                else masaustu::IkonlariAyarla(true);
+                simgeAyni_ = 0;
+            }
+        }
+    }
+    // Gunluk senkronize bir surucude (Drive) olabilir, acilista gec baglanir. Klasor gelip bu bilgisayarin dosyasi
+    // hala yoksa bir dakika bekle: dosya listesi henuz tamamlanmamis olabilir
+    std::wstring dosya = gunluk_.Dosya();
+    if (!yarim_.kayitlar.empty() && util::KlasorVar(dosya.substr(0, dosya.find_last_of(L"\\/"))) &&
+        (util::DosyaVar(dosya) || yarimDeneme_ >= 30)) {
+        std::vector<Kayit> mevcut = gunluk_.Kayitlar();
+        std::wstring mesaj;
+        for (const OturumKaydi& k : yarim_.kayitlar) {
+            bool var = false;   // gunluge yazildiktan hemen sonra kapanmis olabilir
+            for (const Kayit& m : mevcut)
+                if (m.tarih == k.tarih && m.baslangic == k.baslangic && m.ders == k.ders && m.dk >= k.dk) var = true;
+            if (var) continue;
+            std::wstring yedek;
+            bool yazildi = gunluk_.Yaz(k, &yedek);
+            mesaj += L"\n" + (k.ders.empty() ? std::wstring(L"Etiketsiz") : k.ders) + L", " + k.baslangic + L"–" + k.bitis +
+                     L": " + util::SureMetni(k.dk) + (yazildi ? L"" : L" (şuraya yazıldı: " + yedek + L")");
+        }
+        yarim_.kayitlar.clear();
+        AcikOturumuSakla();
+        if (aktif_) GunToplaminiAl();
+        istatistik_.VeriYenile();
+        if (!mesaj.empty())
+            bildirim_.Goster(L"FocusMode beklenmedik kapanmıştı, yarım kalan oturumun günlüğe eklendi:" + mesaj, 12000);
+    }
+    if (yarim_.Bos()) KillTimer(hwnd_, ZMN_YARIM);
+    AcikOturumuSakla();
+}
+
 // ============================ Sure takibi ve mola ==============================
 
 void Uygulama::Zamanlayici() {
     if (!aktif_) return;
+    AcikOturumuSakla();
     int64_t simdi = util::SimdiMs();
     if (molada_) {
         int gecenDk = (int)((simdi - molaBaslangic_) / 60000);

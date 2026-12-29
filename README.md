@@ -15,6 +15,7 @@ Aynı işler istatistik penceresinden de yapılır: Özet sekmesinde oturum yokk
 
 - **Pomodoro:** 25 dakika aralıksız çalışınca mola önerir, her 4 pomodoroda bir uzun mola. Sadece öneri, zorunlu değil.
 - **Soft-block:** Çalışırken oyun ya da dikkat dağıtan bir site öne gelirse pencere küçültülür. 60 saniye içinde tekrar açarsan 10 dakika karışmaz. Yasak değil, refleksi bilinçli karara çevirir.
+- **Beklenmedik kapanma:** Oturum sürerken elektrik kesilir ya da uygulama çökerse sonraki açılışta gizlenen masaüstü simgeleri geri gelir ve yarım kalan oturum günlüğe eklenir (en fazla son 15 saniye eksik).
 - **Hareketsizlik:** 30 dakika klavyeye/fareye dokunmazsan dönüşte "bu süre çalışma sayılsın mı?" diye sorar.
 - **Virtual desktop:** Çalışmaya başlayınca Claude'un açık olduğu masaüstüne geçer.
 - **Hızlı not:** Çalışırken aklına başka bir şey gelirse (bir site, bir soru) sekme açmak yerine küçük kutuya yaz. Notlar molada bildirimde önüne gelir, hepsi istatistik penceresinin **Notlar** sekmesinde durur. Dosya: günlüğün yanında `calisma_notlari.<BILGISAYAR>.txt`.
@@ -81,6 +82,7 @@ Pencere gerektirmeyen kısımların testleri: `cmake ... -DTESTLER=ON`, derle, `
 | `src/derssecici.*` | Çalışmaya başlarken açılan ders seçim kutusu |
 | `src/guncelleme.*` | GitHub'da yeni sürüm denetimi ve indirme (WinHTTP) |
 | `src/masaustu.*` | Virtual desktop, masaüstü ikonları, pencere ve süreç yardımcıları |
+| `src/acikoturum.*` | Açık oturumun yedeği (beklenmedik kapanmadan sonra tamamlamak için) |
 | `src/gunluk.*` | CSV günlüğü (bilgisayar başına dosya), toplamlar, kayıt düzeltme |
 | `src/kitaplar.*` | Okuma etiketleri, okunmakta olan kitaplar, seçim listesi |
 | `src/ayarlar.*` | INI ayar dosyası: okuma, açıklamalarıyla yazma, varsayılanlar |

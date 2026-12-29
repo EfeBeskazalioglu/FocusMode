@@ -209,6 +209,23 @@ bool DosyaYaz(const std::wstring& yol, const std::wstring& icerik, bool bom) {
     return ok && yazilan == veri.size();
 }
 
+bool DosyaYazGuvenli(const std::wstring& yol, const std::wstring& icerik) {
+    std::wstring gecici = yol + L".tmp";
+    HANDLE h = CreateFileW(gecici.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    std::string veri = Daralt(icerik);
+    DWORD yazilan = 0;
+    BOOL ok = WriteFile(h, veri.data(), (DWORD)veri.size(), &yazilan, nullptr) && FlushFileBuffers(h);
+    CloseHandle(h);
+    return ok && yazilan == veri.size() &&
+           MoveFileExW(gecici.c_str(), yol.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+}
+
+bool KlasorVar(const std::wstring& yol) {
+    DWORD a = GetFileAttributesW(yol.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
 bool DosyayaEkle(const std::wstring& yol, const std::wstring& icerik) {
     KlasoruOlustur(yol);
     HANDLE h = CreateFileW(yol.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS,
