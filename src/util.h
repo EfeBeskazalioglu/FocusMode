@@ -44,6 +44,8 @@ bool DosyaYaz(const std::wstring& yol, const std::wstring& icerik, bool bom);
 // Once gecici dosyaya yazip yerine gecirir: elektrik kesilirse eski hali ya da yeni hali kalir, yarim dosya kalmaz
 bool DosyaYazGuvenli(const std::wstring& yol, const std::wstring& icerik);
 bool KlasorVar(const std::wstring& yol);
+// Baslat menusune kisayol koyar; zaten bu exe'yi gosteriyorsa dokunmaz. COM acik olmali.
+bool BaslatMenusuneEkle(const std::wstring& ad, const std::wstring& exe);
 bool DosyayaEkle(const std::wstring& yol, const std::wstring& icerik);
 void KlasoruOlustur(const std::wstring& dosyaYolu);
 

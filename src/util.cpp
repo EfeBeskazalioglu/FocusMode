@@ -221,6 +221,34 @@ bool DosyaYazGuvenli(const std::wstring& yol, const std::wstring& icerik) {
            MoveFileExW(gecici.c_str(), yol.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
 
+bool BaslatMenusuneEkle(const std::wstring& ad, const std::wstring& exe) {
+    PWSTR klasor = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_Programs, KF_FLAG_CREATE, nullptr, &klasor))) {
+        CoTaskMemFree(klasor);
+        return false;
+    }
+    std::wstring yol = std::wstring(klasor) + L"\\" + ad + L".lnk";
+    CoTaskMemFree(klasor);
+
+    IShellLinkW* k = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&k)))) return false;
+    IPersistFile* f = nullptr;
+    bool ok = false;
+    if (SUCCEEDED(k->QueryInterface(IID_PPV_ARGS(&f)))) {
+        wchar_t hedef[MAX_PATH * 2] = {};
+        ok = DosyaVar(yol) && SUCCEEDED(f->Load(yol.c_str(), STGM_READ)) &&
+             k->GetPath(hedef, (int)std::size(hedef), nullptr, SLGP_RAWPATH) == S_OK && Esit(hedef, exe);
+        if (!ok) {
+            k->SetPath(exe.c_str());
+            k->SetWorkingDirectory(exe.substr(0, exe.find_last_of(L"\\/")).c_str());
+            ok = SUCCEEDED(f->Save(yol.c_str(), TRUE));
+        }
+        f->Release();
+    }
+    k->Release();
+    return ok;
+}
+
 bool KlasorVar(const std::wstring& yol) {
     DWORD a = GetFileAttributesW(yol.c_str());
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);

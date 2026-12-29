@@ -36,7 +36,7 @@ Tray ikonu durumu gösterir: gri halka = kapalı, yeşil = çalışıyor, turunc
 ## Kurulum
 
 1. [Releases](../../releases) sayfasından `FocusMode.exe`'yi indir ve sabit bir klasöre koy (örneğin `%LOCALAPPDATA%\FocusMode`).
-2. Çalıştır. İlk açılışta yanına `calisma_modu.ini` ayar dosyasını oluşturur.
+2. Çalıştır. İlk açılışta yanına `calisma_modu.ini` ayar dosyasını oluşturur ve Başlat menüsüne **FocusMode** kısayolunu ekler.
 3. Tray menüsünden **Windows açılınca başlat**'ı işaretle.
 
 GitHub CLI ile:

@@ -168,7 +168,10 @@ bool Uygulama::Baslat(HINSTANCE inst, const std::wstring& ayarYolu, bool guncell
 
     AyarlariYukle(true);
     TrayEkle();
-    if (!ozelAyarYolu_) EskiOtomatikBaslatmayiTasi();   // test kopyalari kayit defterine dokunmasin
+    if (!ozelAyarYolu_) {   // test kopyalari kayit defterine ve Baslat menusune dokunmasin
+        EskiOtomatikBaslatmayiTasi();
+        util::BaslatMenusuneEkle(L"FocusMode", util::ExeYolu());   // exe'nin adi eski kalmis olsa da aramada ciksin
+    }
     guncelleme_.Baslat(hwnd_, WM_UYGULAMA_GUNCELLEME, ayar_.guncellemeKontrol);
     YarimKalaniYukle();
     if (guncellendi) bildirim_.Goster(L"FocusMode güncellendi: v" + util::Genislet(CALISMA_MODU_SURUM), 6000);
