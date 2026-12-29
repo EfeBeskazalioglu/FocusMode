@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "acikoturum.h"
 #include "ayarlar.h"
 #include "bildirim.h"
 #include "derssecici.h"
@@ -47,7 +48,7 @@ private:
     void Guncelle();
     void GuncellemeMesaji(WPARAM tur);
     void GuncellemeyiKur();
-    void Kapanirken();
+    void Kapanirken(bool windowsKapaniyor = false);
     std::wstring BekleyenNotlarMetni(size_t enFazla);
     std::wstring ListeHatirlatmasi();
     std::vector<std::wstring> DersListesi() { return DersSecenekleri(ayar_.dersler, kitaplar_.Okunanlar()); }
@@ -64,6 +65,12 @@ private:
     std::wstring BugunMetni(int netDk) const;   // "Bugün: ..." satiri; netDk: acik oturumun suresi
     void GunToplaminiAl();                      // bugunOnceki_ ve arkadaslari
     void GunlugeYaz(int dk);
+    OturumKaydi AcikKayit(int dk) const;
+
+    // Beklenmedik kapanma (elektrik kesintisi, cokme): bkz. acikoturum.h
+    void AcikOturumuSakla();
+    void YarimKalaniYukle();
+    void YarimKalaniTamamla();   // simgeleri geri ac, oturumu gunluge yaz (Explorer ve gunluk klasoru hazir olunca)
     CanliDurum Canli() const;
 
     // Soft-block
@@ -124,6 +131,12 @@ private:
     std::map<std::wstring, int> detay_;
     std::map<std::wstring, int64_t> uyarildi_, izinBitis_;
     bool ikonlarBaslangictaGorunur_ = true;
+
+    // Onceki calismadan yarim kalanlar
+    AcikOturum yarim_;
+    std::wstring sonSaklanan_;            // dosyadaki metin (degismedikce yeniden yazilmaz)
+    int yarimDeneme_ = 0, simgeDeneme_ = 0, simgeAyni_ = 0;   // simgeAyni_: masaustu ust uste kac kez ayni halde goruldu
+    bool simgeGorunur_ = false;
 };
 
 extern Uygulama* gUygulama;

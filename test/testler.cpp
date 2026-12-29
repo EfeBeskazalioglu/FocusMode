@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <filesystem>
 
+#include "acikoturum.h"
 #include "ayarlar.h"
 #include "gunluk.h"
 #include "kitaplar.h"
@@ -127,6 +128,35 @@ static void ListeMaddesi() {
     BEKLE(!l.Durum(m, L"2026-01-02", L"2025-12-29", {L"Matematik"}, {}).otomatik);
 }
 
+static void YarimKalan() {
+    AcikOturum a;
+    BEKLE(a.Bos() && AcikOturumCoz(AcikOturumMetni(a)).Bos());
+    a.simgelerGizli = true;
+    OturumKaydi k;
+    k.tarih = L"2026-01-02";
+    k.baslangic = L"10:00";
+    k.bitis = L"10:45";
+    k.dk = 40;
+    k.molaDk = 5;
+    k.pomodoro = 1;
+    k.kacma = 2;
+    k.detay = L"Oyun 2";
+    k.ders = L"Okuma: Şeker Portakalı";
+    a.kayitlar = {k};
+    AcikOturum b = AcikOturumCoz(AcikOturumMetni(a));
+    BEKLE(b.simgelerGizli && b.kayitlar.size() == 1 && Gunluk::SatirMetni(b.kayitlar[0]) == Gunluk::SatirMetni(k));
+    // Bozuk dosya: elektrik kesilince sifirlarla dolmus ya da yarim kalmis olabilir
+    BEKLE(AcikOturumCoz(std::wstring(64, L'\0')).Bos() && AcikOturumCoz(L"").Bos());
+    BEKLE(AcikOturumCoz(L"simgeler_gizli=1\n2026-01-02;10:00;10").kayitlar.empty());
+    BEKLE(AcikOturumCoz(L"tarih;baslangic;bitis;dakika\n2026-01-02;10:00;10:00;0").Bos());
+
+    std::wstring yol = Klasor() + L"durum.oturum", okunan;
+    util::KlasoruOlustur(yol);
+    BEKLE(util::DosyaYazGuvenli(yol, L"bir") && util::DosyaYazGuvenli(yol, L"iki"));
+    BEKLE(util::DosyaOku(yol, okunan) && okunan == L"iki" && !util::DosyaVar(yol + L".tmp"));
+    BEKLE(util::KlasorVar(Klasor()) && !util::KlasorVar(yol) && !util::KlasorVar(Klasor() + L"yok"));
+}
+
 static void AyarGidisDonus() {
     Metinler uyarilar;
     Ayarlar a = AyarMetniniCoz(L"[Dersler]\nders = Fizik\nders = Okuma\n", uyarilar);   // eski dosya
@@ -143,6 +173,7 @@ int main() {
     Secenekler();
     Toplamlar();
     ListeMaddesi();
+    YarimKalan();
     AyarGidisDonus();
     std::error_code ec;
     std::filesystem::remove_all(Klasor(), ec);

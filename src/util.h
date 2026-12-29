@@ -41,6 +41,9 @@ const wchar_t* GunKisaAdi(int haftaGunu);       // 0 = Pazar
 bool DosyaVar(const std::wstring& yol);
 bool DosyaOku(const std::wstring& yol, std::wstring& icerik);
 bool DosyaYaz(const std::wstring& yol, const std::wstring& icerik, bool bom);
+// Once gecici dosyaya yazip yerine gecirir: elektrik kesilirse eski hali ya da yeni hali kalir, yarim dosya kalmaz
+bool DosyaYazGuvenli(const std::wstring& yol, const std::wstring& icerik);
+bool KlasorVar(const std::wstring& yol);
 bool DosyayaEkle(const std::wstring& yol, const std::wstring& icerik);
 void KlasoruOlustur(const std::wstring& dosyaYolu);
 

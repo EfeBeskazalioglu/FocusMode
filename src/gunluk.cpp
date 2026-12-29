@@ -18,12 +18,14 @@ std::wstring Alan(std::wstring s) {
     return util::Kirp(s);
 }
 
-std::wstring SatirMetni(const OturumKaydi& k) {
+}  // namespace
+
+std::wstring Gunluk::SatirMetni(const OturumKaydi& k) {
     return std::format(L"{};{};{};{};{};{};{};{};{};{}", Alan(k.tarih), Alan(k.baslangic), Alan(k.bitis), k.dk, k.kacma,
                        k.devam, Alan(k.detay), k.molaDk, k.pomodoro, Alan(k.ders));
 }
 
-OturumKaydi KayittanOturum(const Kayit& k) {
+OturumKaydi Gunluk::KayittanOturum(const Kayit& k) {
     OturumKaydi o;
     o.tarih = k.tarih;
     o.baslangic = k.baslangic;
@@ -38,7 +40,21 @@ OturumKaydi KayittanOturum(const Kayit& k) {
     return o;
 }
 
-}  // namespace
+bool Gunluk::SatirCoz(const std::wstring& satir, Kayit& k) {
+    std::vector<std::wstring> alan = util::Bol(satir, L';');
+    if (alan.size() < 4 || !util::TamSayi(alan[3], k.dk)) return false;
+    k.tarih = alan[0];
+    k.baslangic = alan[1];
+    k.bitis = alan[2];
+    int v = 0;
+    if (alan.size() >= 5 && util::TamSayi(alan[4], v)) k.kacma = v;
+    if (alan.size() >= 6 && util::TamSayi(alan[5], v)) k.devam = v;
+    if (alan.size() >= 7) k.detay = alan[6];
+    if (alan.size() >= 8 && util::TamSayi(alan[7], v)) k.mola = v;
+    if (alan.size() >= 9 && util::TamSayi(alan[8], v)) k.pomo = v;
+    if (alan.size() >= 10) k.ders = util::Kirp(alan[9]);
+    return true;
+}
 
 void Gunluk::DosyaAyarla(const std::wstring& temel) {
     temel_ = temel;
@@ -87,19 +103,8 @@ std::vector<Kayit> Gunluk::Kayitlar() const {
         for (int no = 0; no < (int)satirlar.size(); no++) {
             std::wstring satir = satirlar[no];
             if (!satir.empty() && satir.back() == L'\r') satir.pop_back();
-            std::vector<std::wstring> alan = util::Bol(satir, L';');
             Kayit k;
-            if (alan.size() < 4 || !util::TamSayi(alan[3], k.dk)) continue;   // baslik ve bozuk satirlar atlanir
-            k.tarih = alan[0];
-            k.baslangic = alan[1];
-            k.bitis = alan[2];
-            int v = 0;
-            if (alan.size() >= 5 && util::TamSayi(alan[4], v)) k.kacma = v;
-            if (alan.size() >= 6 && util::TamSayi(alan[5], v)) k.devam = v;
-            if (alan.size() >= 7) k.detay = alan[6];
-            if (alan.size() >= 8 && util::TamSayi(alan[7], v)) k.mola = v;
-            if (alan.size() >= 9 && util::TamSayi(alan[8], v)) k.pomo = v;
-            if (alan.size() >= 10) k.ders = util::Kirp(alan[9]);
+            if (!SatirCoz(satir, k)) continue;   // baslik ve bozuk satirlar atlanir
             k.dosya = dosya;
             k.satir = no;
             k.ham = satir;

@@ -113,9 +113,7 @@ void Kitaplar::KlasorAyarla(const std::wstring& klasor) {
 }
 
 bool Kitaplar::KlasorVar() const {
-    if (klasor_.empty()) return false;
-    DWORD a = GetFileAttributesW(klasor_.c_str());
-    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+    return !klasor_.empty() && util::KlasorVar(klasor_);
 }
 
 std::vector<std::wstring> Kitaplar::Okunanlar() {

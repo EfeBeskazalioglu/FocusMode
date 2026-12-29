@@ -18,6 +18,7 @@ int PencereninMasaustu(HWND pencere);    // 1'den; tum masaustlerine sabitlenmis
 bool MevcutMasaustundeMi(HWND pencere);
 void WinTuslariBirakilsin();             // kisayoldaki Win tusu birakilana kadar bekler (en fazla 2 sn)
 
+bool SimgeListesiVar();   // Explorer masaustunu kurdu mu
 bool IkonlarGorunurMu();
 void IkonlariAyarla(bool goster);
 

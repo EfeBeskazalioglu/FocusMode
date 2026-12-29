@@ -30,6 +30,7 @@ target_compile_definitions(imgui PUBLIC UNICODE _UNICODE)
 add_executable(FocusMode WIN32
   src/main.cpp
   src/uygulama.cpp
+  src/acikoturum.cpp
   src/ayarlar.cpp
   src/gunluk.cpp
   src/masaustu.cpp
@@ -66,7 +67,7 @@ endif()
 option(TESTLER "Testleri de derle" OFF)
 if(TESTLER)
   enable_testing()
-  add_executable(testler test/testler.cpp src/ayarlar.cpp src/gunluk.cpp src/kitaplar.cpp src/liste.cpp src/util.cpp)
+  add_executable(testler test/testler.cpp src/acikoturum.cpp src/ayarlar.cpp src/gunluk.cpp src/kitaplar.cpp src/liste.cpp src/util.cpp)
   target_include_directories(testler PRIVATE src)
   target_compile_definitions(testler PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
   target_link_libraries(testler PRIVATE user32 shell32 ole32 advapi32)
